@@ -3,6 +3,7 @@ namespace GoPos.Settings.Views;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -46,6 +47,7 @@ public partial class
 
         await LoadRawConfigAsync();
         await LoadNetworkLogsAsync();
+        await LoadPinPadDevicesAsync();
     }
 
     // ── Lock ─────────────────────────────────────────────────────────────────
@@ -221,6 +223,75 @@ public partial class
 
         LogDetailText.Text       = entry.Message;
         LogDetailPane.Visibility = Visibility.Visible;
+    }
+
+    // ── PIN Pad Devices ───────────────────────────────────────────────────────
+
+    private async Task LoadPinPadDevicesAsync()
+    {
+        var devices = await Task.Run(() => PinPadStore.GetDevices());
+        PinPadDevicesGrid.ItemsSource = devices;
+    }
+
+    private void PinPadDevicesGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (PinPadDevicesGrid.SelectedItem is not PinPadDeviceEntry selected) return;
+        PinPadNameInput.Text   = selected.Name;
+        PinPadVidPidInput.Text = selected.VidPid;
+    }
+
+    private async void AddPinPadDevice_Click(object sender, RoutedEventArgs e)
+    {
+        var name   = PinPadNameInput.Text.Trim();
+        var vidPid = PinPadVidPidInput.Text.Trim();
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(vidPid))
+        {
+            ShowStatus("Device name and VID/PID are required.", isError: true);
+            return;
+        }
+
+        await Task.Run(() =>
+        {
+            var devices  = PinPadStore.GetDevices();
+            var existing = devices.FirstOrDefault(
+                d => d.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+            if (existing != null)
+                existing.VidPid = vidPid;
+            else
+                devices.Add(new PinPadDeviceEntry { Name = name, VidPid = vidPid });
+
+            PinPadStore.SaveDevices(devices);
+        });
+
+        PinPadNameInput.Text   = string.Empty;
+        PinPadVidPidInput.Text = string.Empty;
+        await LoadPinPadDevicesAsync();
+        ShowStatus($"Device '{name}' saved.");
+    }
+
+    private async void RemovePinPadDevice_Click(object sender, RoutedEventArgs e)
+    {
+        if (PinPadDevicesGrid.SelectedItem is not PinPadDeviceEntry selected) return;
+
+        var confirm = MessageBox.Show(
+            $"Remove '{selected.Name}' from the supported device list?",
+            "Confirm Remove",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        await Task.Run(() =>
+        {
+            var devices = PinPadStore.GetDevices();
+            devices.RemoveAll(d => d.Name == selected.Name);
+            PinPadStore.SaveDevices(devices);
+        });
+
+        await LoadPinPadDevicesAsync();
+        ShowStatus($"Device '{selected.Name}' removed.");
     }
 
     // ── Status ────────────────────────────────────────────────────────────────

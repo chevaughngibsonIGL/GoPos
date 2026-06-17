@@ -155,14 +155,14 @@
                     </StackPanel>
                 </Border>
 
-                <!-- ═══ Device USB IDs ═══ -->
+                <!-- ═══ PIN Pad Device ═══ -->
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="Device USB Identifiers" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="PIN Pad Device" Style="{StaticResource CardTitle}"/>
                         <TextBlock FontSize="12" Foreground="{StaticResource TextMuted}"
                                    TextWrapping="Wrap" Margin="0,0,0,16">
-                            VID/PID strings used by the TopupExtention to detect PIN pad hardware.
-                            These are written to AppConfig and mirror the CastleNo / VerifoneNo keys in config.json.
+                            Select the PIN pad device connected to this terminal.
+                            Device types are configured in Developer Mode.
                         </TextBlock>
 
                         <Grid>
@@ -171,23 +171,32 @@
                                 <ColumnDefinition Width="16"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
+
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Castle (Vega3000) — CastleNo"
-                                           Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="CastleNo" Style="{StaticResource FieldInput}"
-                                         FontFamily="Consolas" FontSize="12"/>
+                                <TextBlock Text="Device Type" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="PinPadSelector"
+                                          Height="38" Padding="10,8" FontSize="14"
+                                          Background="White"
+                                          BorderBrush="{StaticResource BorderBrush}"
+                                          BorderThickness="1"
+                                          VerticalContentAlignment="Center"
+                                          SelectionChanged="PinPadSelector_SelectionChanged"/>
                             </StackPanel>
+
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Verifone (PP1000) — VerifoneNo"
-                                           Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="VerifoneNo" Style="{StaticResource FieldInput}"
-                                         FontFamily="Consolas" FontSize="12"/>
+                                <TextBlock Text="USB Identifier (VID/PID)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="PinPadVidPidText"
+                                         Style="{StaticResource FieldInput}"
+                                         FontFamily="Consolas" FontSize="12"
+                                         IsReadOnly="True" Background="#F1F5F9"
+                                         Foreground="{StaticResource TextMuted}"
+                                         ToolTip="Auto-populated from selected device — manage devices in Developer Mode"/>
                             </StackPanel>
                         </Grid>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                            <Button Content="Save USB Settings" Style="{StaticResource BtnPrimary}"
-                                    Click="SaveUsb_Click"/>
+                            <Button Content="Save PIN Pad Selection" Style="{StaticResource BtnPrimary}"
+                                    Click="SavePinPad_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

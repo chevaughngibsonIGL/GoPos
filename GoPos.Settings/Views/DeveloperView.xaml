@@ -376,6 +376,124 @@
                 </Grid>
             </TabItem>
 
+            <!-- ─── Tab 3: PIN Pad Devices ─── -->
+            <TabItem Header="PIN Pad Devices" Style="{StaticResource DevTab}">
+                <Grid Background="{StaticResource PageBg}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Action bar -->
+                    <Border Grid.Row="0" Background="White" Padding="32,16"
+                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock Text="Supported PIN Pad Devices"
+                                       FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}"/>
+                            <TextBlock Text="Add, edit or remove device types available to all users."
+                                       FontSize="12" Foreground="{StaticResource TextMuted}"
+                                       Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="32,24,32,32">
+                        <StackPanel>
+
+                            <!-- Add / Edit form -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Add / Edit Device" Style="{StaticResource CardTitle}"/>
+                                    <TextBlock FontSize="12" Foreground="{StaticResource TextMuted}"
+                                               TextWrapping="Wrap" Margin="0,0,0,16">
+                                        Enter a name and USB VID/PID string.
+                                        If the name matches an existing entry it will be updated.
+                                        Click a row in the list below to load it into this form.
+                                    </TextBlock>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Device Name" Style="{StaticResource FieldLabel}"/>
+                                            <TextBox x:Name="PinPadNameInput"
+                                                     Style="{StaticResource FieldInput}"
+                                                     Tag="e.g. Castle Vega3000"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="USB Identifier (VID/PID)" Style="{StaticResource FieldLabel}"/>
+                                            <TextBox x:Name="PinPadVidPidInput"
+                                                     Style="{StaticResource FieldInput}"
+                                                     FontFamily="Consolas" FontSize="12"
+                                                     Tag="e.g. USB\VID_0CA6&amp;PID_A050"/>
+                                        </StackPanel>
+
+                                        <Button Grid.Column="4" Content="Add / Update"
+                                                Style="{StaticResource BtnPrimary}"
+                                                VerticalAlignment="Bottom"
+                                                Click="AddPinPadDevice_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Device list -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Configured Devices" Style="{StaticResource CardTitle}"/>
+
+                                    <DataGrid x:Name="PinPadDevicesGrid"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              CanUserDeleteRows="False"
+                                              SelectionMode="Single"
+                                              SelectionUnit="FullRow"
+                                              SelectionChanged="PinPadDevicesGrid_SelectionChanged"
+                                              BorderBrush="{StaticResource BorderBrush}"
+                                              BorderThickness="1"
+                                              RowBackground="White"
+                                              AlternatingRowBackground="#F8FAFC"
+                                              GridLinesVisibility="Horizontal"
+                                              HorizontalGridLinesBrush="{StaticResource BorderBrush}"
+                                              MaxHeight="320"
+                                              HeadersVisibility="Column">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Device Name"             Binding="{Binding Name}"  Width="*"/>
+                                            <DataGridTextColumn Header="USB Identifier (VID/PID)" Binding="{Binding VidPid}" Width="*"/>
+                                        </DataGrid.Columns>
+                                        <DataGrid.ColumnHeaderStyle>
+                                            <Style TargetType="DataGridColumnHeader">
+                                                <Setter Property="Background"      Value="#F1F5F9"/>
+                                                <Setter Property="Foreground"      Value="{StaticResource TextMuted}"/>
+                                                <Setter Property="FontSize"        Value="12"/>
+                                                <Setter Property="FontWeight"      Value="SemiBold"/>
+                                                <Setter Property="Padding"         Value="12,8"/>
+                                                <Setter Property="BorderBrush"     Value="{StaticResource BorderBrush}"/>
+                                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                            </Style>
+                                        </DataGrid.ColumnHeaderStyle>
+                                    </DataGrid>
+
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                                Margin="0,12,0,0">
+                                        <Button Content="Remove Selected" Style="{StaticResource BtnDanger}"
+                                                Click="RemovePinPadDevice_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
         </TabControl>
     </Grid>
 </UserControl>

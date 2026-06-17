@@ -2,17 +2,22 @@ namespace GoPos.Settings.Views;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using GoPos.Data;
+using GoPos.Settings.Services;
 
 public partial class DeviceConfigView : UserControl
 {
     // Holds clear-text password retrieved on load so Show/Hide works without re-decrypting
     private string _clearPassword = string.Empty;
     private bool   _showingPass;
+
+    // Cached device list — populated on load, used by SelectionChanged without a DB round-trip
+    private List<PinPadDeviceEntry> _pinPadDevices = [];
 
     public DeviceConfigView() => InitializeComponent();
 
@@ -25,44 +30,40 @@ public partial class DeviceConfigView : UserControl
     {
         await LoadMerchantAsync();
         await LoadStoreAsync();
+        await LoadPinPadAsync();
     }
-    
-    private async Task LoadUsbAsync()
-    {
-        var (castle, verifone) = await Task.Run(() =>
-        (
-            App.Config.GetValue("CastleNo")   ?? @"USB\VID_0CA6&PID_A050",
-            App.Config.GetValue("VerifoneNo") ?? @"USB\VID_193A&PID_1000"
-        ));
 
-        CastleNo.Text   = castle;
-        VerifoneNo.Text = verifone;
+    private async Task LoadPinPadAsync()
+    {
+        var (devices, selected) = await Task.Run(() =>
+            (PinPadStore.GetDevices(), PinPadStore.GetSelected()));
+
+        _pinPadDevices = devices;
+        PinPadSelector.ItemsSource  = devices.Select(d => d.Name).ToList();
+        PinPadSelector.SelectedItem = selected;
+
+        var device = devices.FirstOrDefault(d => d.Name == selected);
+        PinPadVidPidText.Text = device?.VidPid ?? string.Empty;
     }
-    
-    private async void SaveUsb_Click(object sender, RoutedEventArgs e)
-    {
-        var castle   = CastleNo.Text.Trim();
-        var verifone = VerifoneNo.Text.Trim();
 
-        if (string.IsNullOrWhiteSpace(castle) || string.IsNullOrWhiteSpace(verifone))
+    private void PinPadSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var name   = PinPadSelector.SelectedItem as string;
+        var device = _pinPadDevices.FirstOrDefault(d => d.Name == name);
+        PinPadVidPidText.Text = device?.VidPid ?? string.Empty;
+    }
+
+    private async void SavePinPad_Click(object sender, RoutedEventArgs e)
+    {
+        var name = PinPadSelector.SelectedItem as string;
+        if (string.IsNullOrEmpty(name))
         {
-            ShowStatus("Both USB identifiers are required.", isError: true);
+            ShowStatus("Please select a PIN pad device.", isError: true);
             return;
         }
 
-        try
-        {
-            await Task.Run(() =>
-            {
-                App.Config.SetValue("CastleNo",   castle);
-                App.Config.SetValue("VerifoneNo", verifone);
-            });
-            ShowStatus("USB settings saved.");
-        }
-        catch (Exception ex)
-        {
-            ShowStatus($"Save failed: {ex.Message}", isError: true);
-        }
+        await Task.Run(() => PinPadStore.SaveSelected(name));
+        ShowStatus("PIN pad device saved.");
     }
 
     private async Task LoadMerchantAsync()

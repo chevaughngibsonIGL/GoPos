@@ -50,7 +50,7 @@ public partial class NetworkingView : UserControl
     private async Task LoadConfigGridAsync()
     {
         var rows = await Task.Run(() => App.Config.GetAll());
-        ConfigGrid.ItemsSource = rows;
+        //ConfigGrid.ItemsSource = rows;
     }
 
     // ── Retrieve Details ─────────────────────────────────────────────────────
@@ -186,7 +186,7 @@ public partial class NetworkingView : UserControl
 
     // ── App Config CRUD ──────────────────────────────────────────────────────
 
-    private async void AddConfig_Click(object sender, RoutedEventArgs e)
+    /*private async void AddConfig_Click(object sender, RoutedEventArgs e)
     {
         var k = NewKey.Text.Trim();
         var v = NewValue.Text.Trim();
@@ -209,9 +209,9 @@ public partial class NetworkingView : UserControl
         {
             ShowStatus($"Failed: {ex.Message}", isError: true);
         }
-    }
+    }*/
 
-    private async void DeleteConfig_Click(object sender, RoutedEventArgs e)
+    /*private async void DeleteConfig_Click(object sender, RoutedEventArgs e)
     {
         if (ConfigGrid.SelectedItem is not AppConfig selected) return;
 
@@ -233,10 +233,10 @@ public partial class NetworkingView : UserControl
         {
             ShowStatus($"Failed: {ex.Message}", isError: true);
         }
-    }
+    }*/
 
-    private async void RefreshConfig_Click(object sender, RoutedEventArgs e)
-        => await LoadConfigGridAsync();
+    /*private async void RefreshConfig_Click(object sender, RoutedEventArgs e)
+        => await LoadConfigGridAsync();*/
 
     // ── Show / hide token ────────────────────────────────────────────────────
 

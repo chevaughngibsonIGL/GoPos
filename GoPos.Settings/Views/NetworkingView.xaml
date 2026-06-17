@@ -72,7 +72,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- ═══ App Config (key-value store) ═══ -->
+                <!--~1~ ═══ App Config (key-value store) ═══ @1@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <Grid Margin="0,0,0,16">
@@ -140,7 +140,7 @@
                                     Margin="10,0,0,0" Click="RefreshConfig_Click"/>
                         </StackPanel>
                     </StackPanel>
-                </Border>
+                </Border>-->
 
             </StackPanel>
         </ScrollViewer>

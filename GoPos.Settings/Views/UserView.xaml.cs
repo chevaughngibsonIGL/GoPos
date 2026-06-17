@@ -76,7 +76,7 @@ public partial class UserView : UserControl
 
     // ── Login ────────────────────────────────────────────────────────────────
 
-    private async void Login_Click(object sender, RoutedEventArgs e)
+    /*private async void Login_Click(object sender, RoutedEventArgs e)
     {
         var username = LoginUsername.Text.Trim();
         if (string.IsNullOrWhiteSpace(username))
@@ -94,7 +94,7 @@ public partial class UserView : UserControl
         LoginUsername.Clear();
         await LoadAsync();
         ShowStatus($"'{username}' logged in.");
-    }
+    }*/
 
     // ── Force logout ─────────────────────────────────────────────────────────
 
