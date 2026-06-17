@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using GoPos.Data;
 using GoPos.Data.Models;
@@ -19,8 +18,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 public partial class NetworkingView : UserControl
 {
-    private string _clearApiKey = string.Empty;
-    private bool   _showApiKey;
+    private string _clearToken = string.Empty;
+    private bool   _showToken;
 
     public NetworkingView() => InitializeComponent();
 
@@ -31,21 +30,21 @@ public partial class NetworkingView : UserControl
 
     private async Task LoadAllAsync()
     {
-        await LoadApiKeyAsync();
+        await LoadTokenAsync();
         await LoadConfigGridAsync();
     }
 
-    private async Task LoadApiKeyAsync()
+    private async Task LoadTokenAsync()
     {
-        var apiKey = await Task.Run(() =>
+        var token = await Task.Run(() =>
         {
             var sc = new StoreConfig();
             sc.LoadSettings();
             return sc.ApiKey ?? string.Empty;
         });
 
-        _clearApiKey    = apiKey;
-        ApiKey.Password = apiKey;
+        _clearToken    = token;
+        ApiKey.Password = token;
     }
 
     private async Task LoadConfigGridAsync()
@@ -54,102 +53,62 @@ public partial class NetworkingView : UserControl
         ConfigGrid.ItemsSource = rows;
     }
 
-    // ── Retrieve Details flow ────────────────────────────────────────────────
+    // ── Retrieve Details ─────────────────────────────────────────────────────
 
-    private void RetrieveDetails_Click(object sender, RoutedEventArgs e)
+    private async void RetrieveDetails_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(ApiKey.Password))
-        {
-            ShowStatus("API Key is required before retrieving details.", isError: true);
-            return;
-        }
-
-        // Persist API key so it survives if user cancels
-        _clearApiKey = ApiKey.Password;
-
-        DeviceTokenInput.Clear();
-        DeviceTokenError.Visibility   = Visibility.Collapsed;
-        SetupProgress.Visibility      = Visibility.Collapsed;
-        DeviceTokenConfirmBtn.IsEnabled = true;
-        DeviceTokenCancelBtn.IsEnabled  = true;
-        DeviceTokenOverlay.Visibility = Visibility.Visible;
-        DeviceTokenInput.Focus();
-    }
-
-    private void DeviceTokenCancel_Click(object sender, RoutedEventArgs e)
-    {
-        DeviceTokenOverlay.Visibility = Visibility.Collapsed;
-        DeviceTokenInput.Clear();
-    }
-
-    private void DeviceTokenInput_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)  DeviceTokenConfirm_Click(sender, e);
-        if (e.Key == Key.Escape) DeviceTokenCancel_Click(sender, e);
-    }
-
-    private async void DeviceTokenConfirm_Click(object sender, RoutedEventArgs e)
-    {
-        var token = DeviceTokenInput.Text.Trim();
+        var token = ApiKey.Password;
         if (string.IsNullOrWhiteSpace(token))
         {
-            DeviceTokenError.Text       = "Device token is required.";
-            DeviceTokenError.Visibility = Visibility.Visible;
+            ShowStatus("Device token is required.", isError: true);
             return;
         }
 
-        DeviceTokenError.Visibility     = Visibility.Collapsed;
-        SetupProgress.Visibility        = Visibility.Visible;
-        DeviceTokenConfirmBtn.IsEnabled = false;
-        DeviceTokenCancelBtn.IsEnabled  = false;
+        _clearToken = token;
+        RetrieveBtn.IsEnabled    = false;
+        RetrievingText.Visibility = Visibility.Visible;
 
         try
         {
-            var apiKey = _clearApiKey;
-            var svc    = CreateApiService();
-            var result = await svc.RetrieveSetup(apiKey, token);
+            var result = await CreateApiService().RetrieveSetup(token);
 
             if (!result.Success || result.Data == null)
             {
-                DeviceTokenError.Text       = result.Error ?? "Retrieval failed.";
-                DeviceTokenError.Visibility = Visibility.Visible;
-                DeviceTokenConfirmBtn.IsEnabled = true;
-                DeviceTokenCancelBtn.IsEnabled  = true;
-                SetupProgress.Visibility = Visibility.Collapsed;
+                ErrorLog.Write("Network Failure", $"RetrieveSetup: {result.Error ?? "empty response"}");
+                ShowStatus(result.Error ?? "Retrieval failed.", isError: true);
                 return;
             }
 
-            await PopulateFromSetupResponse(result.Data, apiKey);
-
-            DeviceTokenOverlay.Visibility = Visibility.Collapsed;
-            DeviceTokenInput.Clear();
+            await PopulateFromSetupResponse(result.Data, token);
             await LoadConfigGridAsync();
             ShowStatus("Configuration retrieved and saved successfully.");
         }
         catch (Exception ex)
         {
-            DeviceTokenError.Text       = $"Unexpected error: {ex.Message}";
-            DeviceTokenError.Visibility = Visibility.Visible;
-            DeviceTokenConfirmBtn.IsEnabled = true;
-            DeviceTokenCancelBtn.IsEnabled  = true;
-            SetupProgress.Visibility = Visibility.Collapsed;
+            ErrorLog.Write("Application Error", $"NetworkingView.RetrieveDetails: {ex.GetType().Name}: {ex.Message}");
+            ShowStatus($"Unexpected error: {ex.Message}", isError: true);
+        }
+        finally
+        {
+            RetrieveBtn.IsEnabled     = true;
+            RetrievingText.Visibility = Visibility.Collapsed;
         }
     }
 
     // ── DB population ────────────────────────────────────────────────────────
 
-    private async Task PopulateFromSetupResponse(SetupResponse data, string apiKey)
+    private async Task PopulateFromSetupResponse(SetupResponse data, string token)
     {
         await Task.Run(() =>
         {
             var conn = AppStorage.Instance.Connection();
 
-            // ① StoreConfig — BranchId, BranchName, ApiKey
+            // ① StoreConfig — BranchId, BranchName, token
             var sc = new StoreConfig();
             sc.LoadSettings();
             sc.BranchID   = data.BranchId   ?? sc.BranchID   ?? string.Empty;
             sc.BranchName = data.BranchName ?? sc.BranchName ?? string.Empty;
-            sc.ApiKey     = apiKey;
+            sc.ApiKey     = token;
 
             if (string.IsNullOrEmpty(sc.BranchID))   sc.BranchID   = "0";
             if (string.IsNullOrEmpty(sc.BranchName))  sc.BranchName = "Branch";
@@ -162,7 +121,7 @@ public partial class NetworkingView : UserControl
             if (data.Lanes?.Count > 0)
                 App.Config.SetValue("AvailableLanes", string.Join(",", data.Lanes));
 
-            // ③ USB identifiers → individual AppConfig keys (e.g. "CastleNo", "VerifoneNo")
+            // ③ USB identifiers → individual AppConfig keys (CastleNo, VerifoneNo, etc.)
             if (data.UsbIdentifiers != null)
             {
                 foreach (var usb in data.UsbIdentifiers)
@@ -172,12 +131,12 @@ public partial class NetworkingView : UserControl
                 }
             }
 
-            // ④ Carriers — clear and re-insert
+            // ④ Carriers — replace all
             if (data.Carriers?.Count > 0)
             {
-                using var delCarriers = conn.CreateCommand();
-                delCarriers.CommandText = "DELETE FROM Carriers;";
-                delCarriers.ExecuteNonQuery();
+                using var del = conn.CreateCommand();
+                del.CommandText = "DELETE FROM Carriers;";
+                del.ExecuteNonQuery();
 
                 foreach (var c in data.Carriers)
                 {
@@ -190,9 +149,9 @@ public partial class NetworkingView : UserControl
                 }
             }
 
-            // ⑤ Products — clear and re-insert
-            // PluCode stores ProductName (display identifier)
-            // ProductType stores ProductId (IglPid used in transaction requests)
+            // ⑤ Products — replace all
+            // PluCode = ProductName (display label)
+            // ProductType = ProductId (IglPid sent in transaction requests)
             if (data.Products?.Count > 0)
             {
                 var ms = new MerchantSettings();
@@ -203,9 +162,9 @@ public partial class NetworkingView : UserControl
                     .ToDictionary(c => c.CarrierId, c => c.CarrierName)
                     ?? new Dictionary<int, string>();
 
-                using var delProducts = conn.CreateCommand();
-                delProducts.CommandText = "DELETE FROM PluConfig;";
-                delProducts.ExecuteNonQuery();
+                using var del = conn.CreateCommand();
+                del.CommandText = "DELETE FROM PluConfig;";
+                del.ExecuteNonQuery();
 
                 foreach (var p in data.Products)
                 {
@@ -279,20 +238,30 @@ public partial class NetworkingView : UserControl
     private async void RefreshConfig_Click(object sender, RoutedEventArgs e)
         => await LoadConfigGridAsync();
 
-    // ── Show / hide API key ──────────────────────────────────────────────────
+    // ── Show / hide token ────────────────────────────────────────────────────
 
     private void ShowApiKey_Click(object sender, RoutedEventArgs e)
     {
-        _showApiKey = !_showApiKey;
-        ShowApiKeyBtn.Content = _showApiKey ? "Hide" : "Show";
-        ApiKey.Password = _clearApiKey;
+        _showToken = !_showToken;
+        ShowApiKeyBtn.Content = _showToken ? "Hide" : "Show";
+        ApiKey.Password = _clearToken;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static GoApiService CreateApiService()
     {
-        var options = new GoNetworkingOptions();
+        var rawTimeout = App.Config.GetValue("HttpTimeoutSeconds");
+        var timeout    = int.TryParse(rawTimeout, out var t) && t >= 10
+            ? TimeSpan.FromSeconds(t)
+            : TimeSpan.FromMinutes(2);
+
+        var savedUrl = App.Config.GetValue("ApiBaseUrl");
+        var baseUrl  = string.IsNullOrWhiteSpace(savedUrl)
+            ? "https://goapi.interlincgroup.com/"
+            : savedUrl;
+
+        var options = new GoNetworkingOptions { HttpTimeout = timeout, BaseUrl = baseUrl };
         return new GoApiService(
             new GoHttpClient(options),
             new CredentialManagerService(),

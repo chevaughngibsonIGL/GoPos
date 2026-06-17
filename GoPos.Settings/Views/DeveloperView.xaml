@@ -4,6 +4,39 @@
              Background="{StaticResource PageBg}"
              Loaded="OnLoaded">
 
+    <UserControl.Resources>
+        <Style x:Key="DevTab" TargetType="TabItem">
+            <Setter Property="FontSize"     Value="13"/>
+            <Setter Property="FontWeight"   Value="SemiBold"/>
+            <Setter Property="Foreground"   Value="{StaticResource TextMuted}"/>
+            <Setter Property="Background"   Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding"      Value="0"/>
+            <Setter Property="Margin"       Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="White" Padding="24,13"
+                                BorderBrush="Transparent" BorderThickness="0,0,0,3">
+                            <TextBlock x:Name="Lbl" Text="{TemplateBinding Header}"
+                                       Foreground="{StaticResource TextMuted}"
+                                       FontSize="13" FontWeight="SemiBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd"  Property="BorderBrush" Value="#2563EB"/>
+                                <Setter TargetName="Lbl" Property="Foreground"  Value="{StaticResource TextPrimary}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd"  Property="Background" Value="#F8FAFC"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -39,150 +72,310 @@
             <TextBlock x:Name="StatusText" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
         </Border>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="32,24,32,32">
-            <StackPanel>
+        <!-- ═══ Tab Container ═══ -->
+        <TabControl Grid.Row="1" Background="{StaticResource PageBg}"
+                    BorderThickness="0" Padding="0">
+            <TabControl.Resources>
+                <Style TargetType="TabPanel">
+                    <Setter Property="Background" Value="White"/>
+                </Style>
+                <Style TargetType="TabControl">
+                    <Setter Property="BorderThickness" Value="0"/>
+                </Style>
+            </TabControl.Resources>
 
-                <!-- ═══ System Info ═══ -->
-                <Border Style="{StaticResource Card}">
+            <!-- ─── Tab 1: System Config ─── -->
+            <TabItem Header="System Config" Style="{StaticResource DevTab}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32,24,32,32">
                     <StackPanel>
-                        <TextBlock Text="System Information" Style="{StaticResource CardTitle}"/>
 
+                        <!-- ═══ System Info ═══ -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="System Information" Style="{StaticResource CardTitle}"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="8"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="8"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Database Path"
+                                               Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="DbPathLabel" Grid.Row="0" Grid.Column="1"
+                                               FontSize="12" Foreground="{StaticResource TextPrimary}"
+                                               TextWrapping="Wrap" VerticalAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="App Directory"
+                                               Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="AppDirLabel" Grid.Row="2" Grid.Column="1"
+                                               FontSize="12" Foreground="{StaticResource TextPrimary}"
+                                               TextWrapping="Wrap" VerticalAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Runtime"
+                                               Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="RuntimeLabel" Grid.Row="4" Grid.Column="1"
+                                               FontSize="12" Foreground="{StaticResource TextPrimary}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ═══ Logging ═══ -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Logging" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="File logging is disabled by default. Enabling it writes structured logs to the Logs folder. Logs auto-roll daily and retain 7 days."
+                                           FontSize="12" Foreground="{StaticResource TextMuted}"
+                                           TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+                                <Grid Margin="0,0,0,16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <CheckBox x:Name="LogToggle" Style="{StaticResource Toggle}"
+                                                  Content="Enable file logging"
+                                                  Checked="LogToggle_Changed"
+                                                  Unchecked="LogToggle_Changed"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                        <ComboBox x:Name="LogLevelBox" Width="130" Height="36"
+                                                  FontSize="13" VerticalContentAlignment="Center"
+                                                  SelectionChanged="LogLevel_Changed"
+                                                  IsEnabled="False">
+                                            <ComboBoxItem Content="Verbose"/>
+                                            <ComboBoxItem Content="Debug" IsSelected="True"/>
+                                            <ComboBoxItem Content="Information"/>
+                                            <ComboBoxItem Content="Warning"/>
+                                            <ComboBoxItem Content="Error"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Log folder" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock x:Name="LogPathLabel" FontSize="12"
+                                                   Foreground="{StaticResource TextMuted}"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="Open Folder"
+                                            Style="{StaticResource BtnGhost}"
+                                            VerticalAlignment="Bottom"
+                                            Click="OpenLogFolder_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ═══ Network ═══ -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Network" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="Controls the HTTP timeout applied to all GoPos.Networking API calls. Increase this on slow connections. Minimum 10 seconds."
+                                           FontSize="12" Foreground="{StaticResource TextMuted}"
+                                           TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="API Base URL" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="ApiBaseUrlInput" Style="{StaticResource FieldInput}"
+                                                 FontFamily="Consolas" FontSize="12"
+                                                 ToolTip="Override the GoAPI base URL. Use http://localhost:8080/ to point at the test server."/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Timeout (seconds)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="HttpTimeoutInput" Style="{StaticResource FieldInput}"
+                                                 Text="120"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="4" Content="Save"
+                                            Style="{StaticResource BtnPrimary}"
+                                            VerticalAlignment="Bottom"
+                                            Click="SaveNetworkSettings_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ═══ Raw AppConfig ═══ -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Raw AppConfig Table" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="Direct read of the AppConfig key-value table. Use this to inspect or patch values that have no dedicated UI field."
+                                           FontSize="12" Foreground="{StaticResource TextMuted}"
+                                           TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                                <DataGrid x:Name="RawConfigGrid"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="False"
+                                          CanUserAddRows="True"
+                                          CanUserDeleteRows="False"
+                                          BorderBrush="{StaticResource BorderBrush}"
+                                          BorderThickness="1"
+                                          RowBackground="White"
+                                          AlternatingRowBackground="#FFFBEB"
+                                          GridLinesVisibility="Horizontal"
+                                          HorizontalGridLinesBrush="{StaticResource BorderBrush}"
+                                          MaxHeight="320"
+                                          HeadersVisibility="Column">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Key"          Binding="{Binding Key}"              Width="*"/>
+                                        <DataGridTextColumn Header="Value"        Binding="{Binding Value}"            Width="*"/>
+                                        <DataGridTextColumn Header="Last Modified" Binding="{Binding LastModifiedUtc}" Width="180" IsReadOnly="True"/>
+                                    </DataGrid.Columns>
+                                    <DataGrid.ColumnHeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader">
+                                            <Setter Property="Background"     Value="#FFFBEB"/>
+                                            <Setter Property="Foreground"     Value="#92400E"/>
+                                            <Setter Property="FontSize"       Value="12"/>
+                                            <Setter Property="FontWeight"     Value="SemiBold"/>
+                                            <Setter Property="Padding"        Value="12,8"/>
+                                            <Setter Property="BorderBrush"    Value="#FDE68A"/>
+                                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                        </Style>
+                                    </DataGrid.ColumnHeaderStyle>
+                                </DataGrid>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Content="Refresh" Style="{StaticResource BtnGhost}"
+                                            Click="RefreshRawConfig_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ─── Tab 2: Network Logs ─── -->
+            <TabItem Header="Network Logs" Style="{StaticResource DevTab}">
+                <Grid Background="{StaticResource PageBg}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Action bar -->
+                    <Border Grid.Row="0" Background="White" Padding="32,16"
+                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="160"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
+                            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <TextBlock Text="Network &amp; Application Errors"
+                                           FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimary}"/>
+                                <TextBlock x:Name="LogCountText"
+                                           FontSize="12" Foreground="{StaticResource TextMuted}"
+                                           Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                <Button Content="Refresh" Style="{StaticResource BtnGhost}"
+                                        Click="RefreshLogs_Click"/>
+                                <Button Content="Export CSV" Style="{StaticResource BtnGhost}"
+                                        Margin="10,0,0,0" Click="ExportLogs_Click"/>
+                                <Button Content="Clear All" Style="{StaticResource BtnDanger}"
+                                        Margin="10,0,0,0" Click="ClearLogs_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Log grid -->
+                    <Border Grid.Row="1" Margin="32,24,32,32"
+                            Style="{StaticResource Card}" Padding="0">
+                        <Grid>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="8"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="8"/>
+                                <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Database Path"
-                                       Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="DbPathLabel" Grid.Row="0" Grid.Column="1"
-                                       FontSize="12" Foreground="{StaticResource TextPrimary}"
-                                       TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <DataGrid x:Name="LogsGrid" Grid.Row="0"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      SelectionMode="Single"
+                                      SelectionUnit="FullRow"
+                                      SelectionChanged="LogsGrid_SelectionChanged"
+                                      BorderThickness="0"
+                                      RowBackground="White"
+                                      AlternatingRowBackground="#F8FAFC"
+                                      GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="{StaticResource BorderBrush}"
+                                      HeadersVisibility="Column"
+                                      MinHeight="200">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Timestamp"  Binding="{Binding DisplayTimestamp}" Width="160" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Error Type" Binding="{Binding ErrorType}"        Width="160" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Message"    Binding="{Binding Message}"          Width="*"   IsReadOnly="True">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextWrapping"  Value="NoWrap"/>
+                                                <Setter Property="TextTrimming"  Value="CharacterEllipsis"/>
+                                                <Setter Property="ToolTip"       Value="{Binding Message}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                </DataGrid.Columns>
+                                <DataGrid.ColumnHeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader">
+                                        <Setter Property="Background"      Value="#F1F5F9"/>
+                                        <Setter Property="Foreground"      Value="{StaticResource TextMuted}"/>
+                                        <Setter Property="FontSize"        Value="12"/>
+                                        <Setter Property="FontWeight"      Value="SemiBold"/>
+                                        <Setter Property="Padding"         Value="12,8"/>
+                                        <Setter Property="BorderBrush"     Value="{StaticResource BorderBrush}"/>
+                                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                    </Style>
+                                </DataGrid.ColumnHeaderStyle>
+                            </DataGrid>
 
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="App Directory"
-                                       Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="AppDirLabel" Grid.Row="2" Grid.Column="1"
-                                       FontSize="12" Foreground="{StaticResource TextPrimary}"
-                                       TextWrapping="Wrap" VerticalAlignment="Center"/>
-
-                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Runtime"
-                                       Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="RuntimeLabel" Grid.Row="4" Grid.Column="1"
-                                       FontSize="12" Foreground="{StaticResource TextPrimary}"/>
+                            <!-- Detail pane — shows full message of selected row -->
+                            <Border Grid.Row="1"
+                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
+                                    Background="#F8FAFC" Padding="16,10"
+                                    x:Name="LogDetailPane" Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Detail:"
+                                               FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextMuted}"
+                                               VerticalAlignment="Top" Margin="0,0,12,0"/>
+                                    <TextBlock x:Name="LogDetailText" Grid.Column="1"
+                                               FontSize="12" FontFamily="Consolas"
+                                               Foreground="{StaticResource TextPrimary}"
+                                               TextWrapping="Wrap"/>
+                                </Grid>
+                            </Border>
                         </Grid>
-                    </StackPanel>
-                </Border>
+                    </Border>
 
-                <!-- ═══ Logging ═══ -->
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="Logging" Style="{StaticResource CardTitle}"/>
-                        <TextBlock Text="File logging is disabled by default. Enabling it writes structured logs to the Logs folder. Logs auto-roll daily and retain 7 days."
-                                   FontSize="12" Foreground="{StaticResource TextMuted}"
-                                   TextWrapping="Wrap" Margin="0,0,0,16"/>
+                </Grid>
+            </TabItem>
 
-                        <Grid Margin="0,0,0,16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="16"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0">
-                                <CheckBox x:Name="LogToggle" Style="{StaticResource Toggle}"
-                                          Content="Enable file logging"
-                                          Checked="LogToggle_Changed"
-                                          Unchecked="LogToggle_Changed"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                <ComboBox x:Name="LogLevelBox" Width="130" Height="36"
-                                          FontSize="13" VerticalContentAlignment="Center"
-                                          SelectionChanged="LogLevel_Changed"
-                                          IsEnabled="False">
-                                    <ComboBoxItem Content="Verbose"/>
-                                    <ComboBoxItem Content="Debug" IsSelected="True"/>
-                                    <ComboBoxItem Content="Information"/>
-                                    <ComboBoxItem Content="Warning"/>
-                                    <ComboBoxItem Content="Error"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Log folder" Style="{StaticResource FieldLabel}"/>
-                                <TextBlock x:Name="LogPathLabel" FontSize="12"
-                                           Foreground="{StaticResource TextMuted}"
-                                           TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <Button Grid.Column="2" Content="Open Folder"
-                                    Style="{StaticResource BtnGhost}"
-                                    VerticalAlignment="Bottom"
-                                    Click="OpenLogFolder_Click"/>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!-- ═══ Raw AppConfig ═══ -->
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="Raw AppConfig Table" Style="{StaticResource CardTitle}"/>
-                        <TextBlock Text="Direct read of the AppConfig key-value table. Use this to inspect or patch values that have no dedicated UI field."
-                                   FontSize="12" Foreground="{StaticResource TextMuted}"
-                                   TextWrapping="Wrap" Margin="0,0,0,12"/>
-
-                        <DataGrid x:Name="RawConfigGrid"
-                                  AutoGenerateColumns="False"
-                                  IsReadOnly="False"
-                                  CanUserAddRows="True"
-                                  CanUserDeleteRows="False"
-                                  BorderBrush="{StaticResource BorderBrush}"
-                                  BorderThickness="1"
-                                  RowBackground="White"
-                                  AlternatingRowBackground="#FFFBEB"
-                                  GridLinesVisibility="Horizontal"
-                                  HorizontalGridLinesBrush="{StaticResource BorderBrush}"
-                                  MaxHeight="320"
-                                  HeadersVisibility="Column">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Key"          Binding="{Binding Key}"              Width="*"/>
-                                <DataGridTextColumn Header="Value"        Binding="{Binding Value}"            Width="*"/>
-                                <DataGridTextColumn Header="Last Modified" Binding="{Binding LastModifiedUtc}" Width="180" IsReadOnly="True"/>
-                            </DataGrid.Columns>
-                            <DataGrid.ColumnHeaderStyle>
-                                <Style TargetType="DataGridColumnHeader">
-                                    <Setter Property="Background"     Value="#FFFBEB"/>
-                                    <Setter Property="Foreground"     Value="#92400E"/>
-                                    <Setter Property="FontSize"       Value="12"/>
-                                    <Setter Property="FontWeight"     Value="SemiBold"/>
-                                    <Setter Property="Padding"        Value="12,8"/>
-                                    <Setter Property="BorderBrush"    Value="#FDE68A"/>
-                                    <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                                </Style>
-                            </DataGrid.ColumnHeaderStyle>
-                        </DataGrid>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Content="Refresh" Style="{StaticResource BtnGhost}"
-                                    Click="RefreshRawConfig_Click"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-            </StackPanel>
-        </ScrollViewer>
+        </TabControl>
     </Grid>
 </UserControl>

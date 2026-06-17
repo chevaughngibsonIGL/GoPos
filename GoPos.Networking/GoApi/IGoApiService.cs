@@ -17,8 +17,9 @@ public interface IGoApiService
     Task<ApiResult<(string Version, string DownloadUrl)>> CheckForUpdate(string applicationName);
 
     /// <summary>
-    /// Retrieves full merchant configuration from the GoAPI using the provided API key and device token.
-    /// Populates branch info, lanes, USB identifiers, carriers, and products.
+    /// Registers this device with the GoAPI using the single device token provided during installation.
+    /// The server returns a JWT (stored silently in Windows Credential Manager) plus full merchant
+    /// configuration: branch, lanes, USB identifiers, carriers, and products.
     /// </summary>
-    Task<ApiResult<SetupResponse>> RetrieveSetup(string apiKey, string deviceToken);
+    Task<ApiResult<SetupResponse>> RetrieveSetup(string deviceToken);
 }

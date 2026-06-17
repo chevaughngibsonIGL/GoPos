@@ -1,5 +1,6 @@
 namespace GoPos.Settings;
 
+using System;
 using System.Windows;
 using GoPos.Data;
 using GoPos.Data.Services;
@@ -15,6 +16,14 @@ public partial class App : Application
 
         AppLogger.Initialize();
         AppStorage.Configure(loggerFactory: AppLogger.Factory);
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            ErrorLog.Write("Application Error",
+                $"{args.Exception.GetType().Name}: {args.Exception.Message}");
+        };
+
+        ErrorLog.PruneOlderThan(days: 90);
 
         var factory = new DbConnectionFactory(AppStorage.Instance.DbPath);
         Config = new ConfigRepository(factory);

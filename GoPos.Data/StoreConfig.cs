@@ -101,6 +101,6 @@ public class StoreConfig : IAppStorageORM
     public string? BranchName          { get; set; }
     public string? LaneNo              { get; set; }
     public int     PinPadTimeOut       { get; set; } = 120;
-    public bool    PinPadConfirmPrompt { get; set; }
+    public bool    PinPadConfirmPrompt { get; set; } = true;
     public string? ApiKey              { get; set; }
 }

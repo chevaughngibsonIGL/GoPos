@@ -188,19 +188,24 @@ public sealed class GoApiService : IGoApiService
 
     // ── RetrieveSetup ──────────────────────────────────────────────────────────
 
-    public async Task<ApiResult<SetupResponse>> RetrieveSetup(string apiKey, string deviceToken)
+    public async Task<ApiResult<SetupResponse>> RetrieveSetup(string deviceToken)
     {
         var endpoint = _options.BaseUrl.TrimEnd('/') + "/api/v2/DesktopTerminal/Setup";
 
-        var payload = new SetupRequest { ApiKey = apiKey, DeviceToken = deviceToken };
-        var headers = new Dictionary<string, string> { ["X-Api-Key"] = apiKey };
+        var payload = new SetupRequest { DeviceToken = deviceToken };
+        var headers = new Dictionary<string, string> { ["X-Device-Token"] = deviceToken };
 
         try
         {
             var response = await _http.PostAsync<SetupResponse>(endpoint, headers, payload);
-            return response != null
-                ? ApiResult<SetupResponse>.Ok(response)
-                : ApiResult<SetupResponse>.Fail("Empty response from server.");
+            if (response == null)
+                return ApiResult<SetupResponse>.Fail("Empty response from server.");
+
+            // Store JWT silently — the user never sees this
+            if (!string.IsNullOrEmpty(response.JwtToken))
+                _credentials.SaveJwt(response.JwtToken);
+
+            return ApiResult<SetupResponse>.Ok(response);
         }
         catch (TimeoutException ex)
         {

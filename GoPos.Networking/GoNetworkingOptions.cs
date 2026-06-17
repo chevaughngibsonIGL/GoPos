@@ -7,7 +7,15 @@ namespace GoPos.Networking;
 public sealed class GoNetworkingOptions
 {
     /// <summary>GoAPI base URL. Override for staging environments.</summary>
+    ///
+
+#if  debug
+    public string BaseUrl { get; set; } = "https://goapistaging.interlincgroup.com/";
+#else
     public string BaseUrl { get; set; } = "https://goapi.interlincgroup.com/";
+#endif
+    
+   
 
     /// <summary>Country value sent in device registration requests.</summary>
     public string Country { get; set; } = "Trinidad";

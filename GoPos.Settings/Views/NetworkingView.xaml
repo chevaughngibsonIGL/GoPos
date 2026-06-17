@@ -16,7 +16,7 @@
             <StackPanel>
                 <TextBlock Text="Networking" FontSize="20" FontWeight="Bold"
                            Foreground="{StaticResource TextPrimary}"/>
-                <TextBlock Text="Retrieve your merchant configuration from the GoPos server."
+                <TextBlock Text="Enter your device token to retrieve your merchant configuration from the GoPos server."
                            FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
@@ -37,11 +37,12 @@
                         <TextBlock Text="API Settings" Style="{StaticResource CardTitle}"/>
                         <TextBlock FontSize="12" Foreground="{StaticResource TextMuted}"
                                    TextWrapping="Wrap" Margin="0,0,0,16">
-                            Enter your API Key and click Retrieve Details to automatically configure
-                            your branch, lanes, carriers, and products from the GoPos server.
+                            Enter the device token provided by your GoPos administrator.
+                            Clicking Retrieve Details will configure your branch, lanes, carriers
+                            and products automatically.
                         </TextBlock>
 
-                        <TextBlock Text="API Key" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="Device Token" Style="{StaticResource FieldLabel}"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -57,8 +58,15 @@
                                     Click="ShowApiKey_Click"/>
                         </Grid>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                            <Button Content="Retrieve Details" Style="{StaticResource BtnPrimary}"
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                    Margin="0,16,0,0">
+                            <TextBlock x:Name="RetrievingText"
+                                       Text="Retrieving configuration…"
+                                       FontSize="12" Foreground="{StaticResource TextMuted}"
+                                       VerticalAlignment="Center" Margin="0,0,12,0"
+                                       Visibility="Collapsed"/>
+                            <Button x:Name="RetrieveBtn" Content="Retrieve Details"
+                                    Style="{StaticResource BtnPrimary}"
                                     Click="RetrieveDetails_Click"/>
                         </StackPanel>
                     </StackPanel>
@@ -136,50 +144,5 @@
 
             </StackPanel>
         </ScrollViewer>
-
-        <!-- ═══ Device Token Overlay ═══ -->
-        <Border x:Name="DeviceTokenOverlay"
-                Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="100"
-                Background="#AA000000" Visibility="Collapsed">
-            <Border Background="White" CornerRadius="12" Padding="36"
-                    MaxWidth="440" VerticalAlignment="Center" HorizontalAlignment="Center">
-                <StackPanel>
-                    <TextBlock Text="Enter Device Token" FontSize="18" FontWeight="Bold"
-                               Foreground="{StaticResource TextPrimary}" Margin="0,0,0,6"/>
-                    <TextBlock FontSize="13" Foreground="{StaticResource TextMuted}"
-                               TextWrapping="Wrap" Margin="0,0,0,20">
-                        Enter the device token provided by your GoPos administrator to
-                        retrieve your merchant configuration.
-                    </TextBlock>
-
-                    <TextBlock Text="Device Token" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="DeviceTokenInput" Style="{StaticResource FieldInput}"
-                             Margin="0,0,0,8"
-                             KeyDown="DeviceTokenInput_KeyDown"/>
-
-                    <TextBlock x:Name="DeviceTokenError"
-                               FontSize="12" Foreground="#DC2626"
-                               TextWrapping="Wrap" Margin="0,0,0,12"
-                               Visibility="Collapsed"/>
-
-                    <!-- Progress indicator -->
-                    <Border x:Name="SetupProgress" Visibility="Collapsed" Margin="0,0,0,16">
-                        <TextBlock Text="Retrieving configuration, please wait…"
-                                   FontSize="13" Foreground="{StaticResource TextMuted}"
-                                   HorizontalAlignment="Center"/>
-                    </Border>
-
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="DeviceTokenCancelBtn" Content="Cancel"
-                                Style="{StaticResource BtnGhost}" Margin="0,0,10,0"
-                                Click="DeviceTokenCancel_Click"/>
-                        <Button x:Name="DeviceTokenConfirmBtn" Content="Confirm"
-                                Style="{StaticResource BtnPrimary}"
-                                Click="DeviceTokenConfirm_Click"/>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-        </Border>
-
     </Grid>
 </UserControl>

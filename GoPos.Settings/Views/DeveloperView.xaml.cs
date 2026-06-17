@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Microsoft.Win32;
 using GoPos.Data;
 using GoPos.Settings.Services;
 using Serilog.Events;
@@ -34,7 +35,17 @@ public partial class
         LogLevelBox.IsEnabled = AppLogger.IsEnabled;
         SyncLevelBox();
 
+        // Restore saved network settings
+        var savedTimeout = App.Config.GetValue("HttpTimeoutSeconds");
+        HttpTimeoutInput.Text = string.IsNullOrEmpty(savedTimeout) ? "120" : savedTimeout;
+
+        var savedUrl = App.Config.GetValue("ApiBaseUrl");
+        ApiBaseUrlInput.Text = string.IsNullOrEmpty(savedUrl)
+            ? "https://goapi.interlincgroup.com/"
+            : savedUrl;
+
         await LoadRawConfigAsync();
+        await LoadNetworkLogsAsync();
     }
 
     // ── Lock ─────────────────────────────────────────────────────────────────
@@ -107,6 +118,35 @@ public partial class
         Process.Start(new ProcessStartInfo("explorer.exe", folder) { UseShellExecute = true });
     }
 
+    // ── Network settings ──────────────────────────────────────────────────────
+
+    private async void SaveNetworkSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(HttpTimeoutInput.Text, out int seconds) || seconds < 10)
+        {
+            ShowStatus("Timeout must be a whole number and at least 10 seconds.", isError: true);
+            return;
+        }
+
+        var url = ApiBaseUrlInput.Text.Trim();
+        if (string.IsNullOrWhiteSpace(url) || (!url.StartsWith("http://") && !url.StartsWith("https://")))
+        {
+            ShowStatus("Base URL must start with http:// or https://", isError: true);
+            return;
+        }
+
+        if (!url.EndsWith("/")) url += "/";
+
+        await Task.Run(() =>
+        {
+            App.Config.SetValue("HttpTimeoutSeconds", seconds.ToString());
+            App.Config.SetValue("ApiBaseUrl", url);
+        });
+
+        ApiBaseUrlInput.Text = url;
+        ShowStatus($"Saved — URL: {url}  Timeout: {seconds}s. Takes effect on next network call.");
+    }
+
     // ── Raw config grid ───────────────────────────────────────────────────────
 
     private async Task LoadRawConfigAsync()
@@ -117,6 +157,71 @@ public partial class
 
     private async void RefreshRawConfig_Click(object sender, RoutedEventArgs e)
         => await LoadRawConfigAsync();
+
+    // ── Network Logs ──────────────────────────────────────────────────────────
+
+    private async Task LoadNetworkLogsAsync()
+    {
+        var logs = await Task.Run(() => ErrorLog.GetAll());
+        LogsGrid.ItemsSource = logs;
+        LogCountText.Text    = logs.Count == 0
+            ? "No errors logged."
+            : $"{logs.Count} entr{(logs.Count == 1 ? "y" : "ies")} — most recent first";
+        LogDetailPane.Visibility = Visibility.Collapsed;
+    }
+
+    private async void RefreshLogs_Click(object sender, RoutedEventArgs e)
+        => await LoadNetworkLogsAsync();
+
+    private async void ExportLogs_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title    = "Export Error Logs",
+            Filter   = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+            FileName = $"GoPos-ErrorLogs-{DateTime.Now:yyyy-MM-dd}.csv",
+        };
+
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            var path = dialog.FileName;
+            await Task.Run(() => ErrorLog.ExportToCsv(path));
+            ShowStatus($"Exported {Path.GetFileName(path)} successfully.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"Export failed: {ex.Message}", isError: true);
+        }
+    }
+
+    private async void ClearLogs_Click(object sender, RoutedEventArgs e)
+    {
+        var confirm = MessageBox.Show(
+            "Clear all error log entries? This cannot be undone.",
+            "Confirm Clear",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        await Task.Run(ErrorLog.Clear);
+        await LoadNetworkLogsAsync();
+        ShowStatus("Error log cleared.");
+    }
+
+    private void LogsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LogsGrid.SelectedItem is not ErrorLogEntry entry)
+        {
+            LogDetailPane.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        LogDetailText.Text       = entry.Message;
+        LogDetailPane.Visibility = Visibility.Visible;
+    }
 
     // ── Status ────────────────────────────────────────────────────────────────
 
