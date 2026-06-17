@@ -2,6 +2,10 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoPos.TopupExtention", "GoPos.TopupExtention\GoPos.TopupExtention.csproj", "{1E23EA25-D7AD-4FCA-A341-4C4263DB5EA3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoPos.Data", "GoPos.Data\GoPos.Data.csproj", "{D168BA06-A846-48F9-87AE-C5D903E173DB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoPos.Settings", "GoPos.Settings\GoPos.Settings.csproj", "{4E498536-036B-41C3-8B3F-D5CC2E4FB262}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -12,5 +16,15 @@ Global
 		{1E23EA25-D7AD-4FCA-A341-4C4263DB5EA3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1E23EA25-D7AD-4FCA-A341-4C4263DB5EA3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1E23EA25-D7AD-4FCA-A341-4C4263DB5EA3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D168BA06-A846-48F9-87AE-C5D903E173DB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D168BA06-A846-48F9-87AE-C5D903E173DB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D168BA06-A846-48F9-87AE-C5D903E173DB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D168BA06-A846-48F9-87AE-C5D903E173DB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4E498536-036B-41C3-8B3F-D5CC2E4FB262}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4E498536-036B-41C3-8B3F-D5CC2E4FB262}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4E498536-036B-41C3-8B3F-D5CC2E4FB262}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4E498536-036B-41C3-8B3F-D5CC2E4FB262}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,307 @@
+namespace GoPos.Settings.Views;
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using GoPos.Data;
+
+public partial class ProductCarrierView : UserControl
+{
+    public ProductCarrierView() => InitializeComponent();
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+        => await LoadAllAsync();
+
+    // ── Load ────────────────────────────────────────────────────────────────
+
+    private async Task LoadAllAsync()
+    {
+        await LoadCarriersAsync();
+        await LoadProductMapAsync();
+    }
+    
+
+    private async Task LoadCarriersAsync()
+    {
+        var rows = await Task.Run(() =>
+        {
+            var list   = new List<CarrierRow>();
+            var conn   = AppStorage.Instance.Connection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT CarrierID, CarrierName FROM Carriers ORDER BY CarrierName;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                list.Add(new CarrierRow
+                {
+                    CarrierId   = reader["CarrierID"].ToString()   ?? string.Empty,
+                    CarrierName = reader["CarrierName"].ToString() ?? string.Empty,
+                });
+            return list;
+        });
+
+        CarrierGrid.ItemsSource = rows;
+        RefreshCarrierDropdown(rows);
+    }
+
+    private async Task LoadProductMapAsync()
+    {
+        var rows = await Task.Run(() =>
+        {
+            var list = new List<ProductMapRow>();
+            var conn = AppStorage.Instance.Connection();
+            using var cmd = conn.CreateCommand();
+            // IglPid is stored in PluConfig.ProductType
+            cmd.CommandText =
+                "SELECT PluCode, CarrierName, ProductType FROM PluConfig ORDER BY CarrierName, PluCode;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                list.Add(new ProductMapRow
+                {
+                    PluCode     = reader["PluCode"].ToString()      ?? string.Empty,
+                    CarrierName = reader["CarrierName"].ToString()  ?? string.Empty,
+                    IglPid      = reader["ProductType"].ToString()  ?? string.Empty,
+                });
+            return list;
+        });
+
+        ProductMapGrid.ItemsSource = rows;
+    }
+
+    private void RefreshCarrierDropdown(List<CarrierRow> carriers)
+    {
+        NewPluCarrier.Items.Clear();
+        foreach (var c in carriers)
+            NewPluCarrier.Items.Add(new ComboBoxItem { Content = c.CarrierName, Tag = c.CarrierId });
+
+        if (NewPluCarrier.Items.Count > 0)
+            NewPluCarrier.SelectedIndex = 0;
+    }
+
+    // ── USB Save ────────────────────────────────────────────────────────────
+
+  
+
+    // ── Carrier CRUD ─────────────────────────────────────────────────────────
+
+    private async void AddCarrier_Click(object sender, RoutedEventArgs e)
+    {
+        var id   = NewCarrierId.Text.Trim();
+        var name = NewCarrierName.Text.Trim();
+
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
+        {
+            ShowStatus("Carrier ID and Name are required.", isError: true);
+            return;
+        }
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                var conn = AppStorage.Instance.Connection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText =
+                    "INSERT INTO Carriers (CarrierID, CarrierName) VALUES (@id, @name) " +
+                    "ON CONFLICT(CarrierName) DO UPDATE SET CarrierID = @id;";
+                cmd.Parameters.AddWithValue("@id",   id);
+                cmd.Parameters.AddWithValue("@name", name);
+                cmd.ExecuteNonQuery();
+            });
+
+            NewCarrierId.Clear();
+            NewCarrierName.Clear();
+            await LoadCarriersAsync();
+            ShowStatus($"Carrier '{name}' saved.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"Failed: {ex.Message}", isError: true);
+        }
+    }
+
+    private async void DeleteCarrier_Click(object sender, RoutedEventArgs e)
+    {
+        if (CarrierGrid.SelectedItem is not CarrierRow selected) return;
+
+        var confirm = MessageBox.Show(
+            $"Delete carrier '{selected.CarrierName}'?\n\nThis will also delete any product mappings for this carrier.",
+            "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                var conn = AppStorage.Instance.Connection();
+                using var trn = conn.BeginTransaction();
+                try
+                {
+                    using var delPlu = conn.CreateCommand();
+                    delPlu.CommandText = "DELETE FROM PluConfig WHERE CarrierName = @name;";
+                    delPlu.Parameters.AddWithValue("@name", selected.CarrierName);
+                    delPlu.ExecuteNonQuery();
+
+                    using var delCarrier = conn.CreateCommand();
+                    delCarrier.CommandText = "DELETE FROM Carriers WHERE CarrierName = @name;";
+                    delCarrier.Parameters.AddWithValue("@name", selected.CarrierName);
+                    delCarrier.ExecuteNonQuery();
+
+                    trn.Commit();
+                }
+                catch
+                {
+                    trn.Rollback();
+                    throw;
+                }
+            });
+
+            await LoadCarriersAsync();
+            await LoadProductMapAsync();
+            ShowStatus($"Carrier '{selected.CarrierName}' deleted.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"Delete failed: {ex.Message}", isError: true);
+        }
+    }
+
+    // ── Product Map CRUD ──────────────────────────────────────────────────────
+
+    private async void AddProductMap_Click(object sender, RoutedEventArgs e)
+    {
+        var plu    = NewPluCode.Text.Trim();
+        var iglPid = NewIglPid.Text.Trim();
+
+        if (string.IsNullOrWhiteSpace(plu) || string.IsNullOrWhiteSpace(iglPid))
+        {
+            ShowStatus("PLU Code and IGL PID are required.", isError: true);
+            return;
+        }
+
+        if (NewPluCarrier.SelectedItem is not ComboBoxItem selected)
+        {
+            ShowStatus("Select a carrier first. Add carriers in the Carriers section.", isError: true);
+            return;
+        }
+
+        var carrierName = selected.Content?.ToString() ?? string.Empty;
+        var carrierId   = selected.Tag?.ToString()     ?? string.Empty;
+
+        try
+        {
+            // Load MerchantID so we can satisfy the NOT NULL constraint on PluConfig
+            var merchantId = await Task.Run(() =>
+            {
+                var ms = new MerchantSettings();
+                ms.LoadSettings();
+                return ms.MerchantID ?? string.Empty;
+            });
+
+            await Task.Run(() =>
+            {
+                var conn = AppStorage.Instance.Connection();
+                using var trn = conn.BeginTransaction();
+                try
+                {
+                    // PluCode has no UNIQUE constraint — delete any existing row first
+                    using var del = conn.CreateCommand();
+                    del.CommandText = "DELETE FROM PluConfig WHERE PluCode = @plu;";
+                    del.Parameters.AddWithValue("@plu", plu);
+                    del.ExecuteNonQuery();
+
+                    using var ins = conn.CreateCommand();
+                    ins.CommandText =
+                        "INSERT INTO PluConfig (CarrierID, CarrierName, MerchantID, PluCode, Amount, ProductType) " +
+                        "VALUES (@cid, @cname, @mid, @plu, 0, @pid);";
+                    ins.Parameters.AddWithValue("@cid",   carrierId);
+                    ins.Parameters.AddWithValue("@cname", carrierName);
+                    ins.Parameters.AddWithValue("@mid",   merchantId);
+                    ins.Parameters.AddWithValue("@plu",   plu);
+                    ins.Parameters.AddWithValue("@pid",   iglPid);
+                    ins.ExecuteNonQuery();
+
+                    trn.Commit();
+                }
+                catch
+                {
+                    trn.Rollback();
+                    throw;
+                }
+            });
+
+            NewPluCode.Clear();
+            NewIglPid.Clear();
+            await LoadProductMapAsync();
+            ShowStatus($"Mapping '{plu}' → {carrierName} ({iglPid}) saved.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"Failed: {ex.Message}", isError: true);
+        }
+    }
+
+    private async void DeleteProductMap_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProductMapGrid.SelectedItem is not ProductMapRow selected) return;
+
+        var confirm = MessageBox.Show(
+            $"Delete mapping for PLU '{selected.PluCode}'?",
+            "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                var conn = AppStorage.Instance.Connection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "DELETE FROM PluConfig WHERE PluCode = @plu;";
+                cmd.Parameters.AddWithValue("@plu", selected.PluCode);
+                cmd.ExecuteNonQuery();
+            });
+
+            await LoadProductMapAsync();
+            ShowStatus($"Mapping '{selected.PluCode}' deleted.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"Delete failed: {ex.Message}", isError: true);
+        }
+    }
+
+    private async void RefreshAll_Click(object sender, RoutedEventArgs e)
+        => await LoadAllAsync();
+
+    // ── Status ───────────────────────────────────────────────────────────────
+
+    private async void ShowStatus(string message, bool isError = false)
+    {
+        StatusText.Text = message;
+        StatusBanner.Background = isError
+            ? (Brush)FindResource("ErrorBrush")
+            : (Brush)FindResource("SuccessBrush");
+        StatusBanner.Visibility = Visibility.Visible;
+        await Task.Delay(3000);
+        StatusBanner.Visibility = Visibility.Collapsed;
+    }
+
+    // ── Row models ────────────────────────────────────────────────────────────
+
+    private sealed class CarrierRow
+    {
+        public string CarrierId   { get; init; } = string.Empty;
+        public string CarrierName { get; init; } = string.Empty;
+    }
+
+    private sealed class ProductMapRow
+    {
+        public string PluCode     { get; init; } = string.Empty;
+        public string CarrierName { get; init; } = string.Empty;
+        public string IglPid      { get; init; } = string.Empty;
+    }
+}

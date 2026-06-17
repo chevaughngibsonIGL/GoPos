@@ -1,0 +1,158 @@
+<Window x:Class="GoPos.Settings.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="GoPos — Settings"
+        Height="700" Width="1060"
+        MinHeight="600" MinWidth="900"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource PageBg}">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ═══ Sidebar ═══ -->
+        <Border Grid.Column="0" Background="{StaticResource SidebarBg}">
+            <DockPanel>
+
+                <!-- Brand -->
+                <StackPanel DockPanel.Dock="Top" Margin="24,28,24,32">
+                    <TextBlock Text="GoPos" Foreground="White"
+                               FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Configuration" Foreground="#475569"
+                               FontSize="12" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <!-- Bottom: version (dev-mode trigger) -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="24,16">
+                    <TextBlock x:Name="DevModeIndicator"
+                               Text="&#x1F512; DEVELOPER MODE" Foreground="#FBBF24"
+                               FontSize="10" FontWeight="Bold"
+                               Visibility="Collapsed" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="VersionLabel"
+                               Text="v1.0.1" Foreground="#334155"
+                               FontSize="11" Cursor="Hand"
+                               ToolTip="Click 5 times to access developer settings"
+                               MouseLeftButtonDown="VersionLabel_Click"/>
+                </StackPanel>
+
+                <!-- Nav -->
+                <StackPanel Margin="12,0">
+                    <TextBlock Text="GENERAL" Foreground="#334155"
+                               FontSize="10" FontWeight="Bold"
+                               Margin="16,0,0,8"/>
+
+                    <RadioButton x:Name="NavDevice"
+                                 Style="{StaticResource NavBtn}"
+                                 Checked="NavDevice_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#x2699;" FontSize="14" Width="22"/>
+                            <TextBlock Text="Device Config" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavNetwork"
+                                 Style="{StaticResource NavBtn}"
+                                 Checked="NavNetwork_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#x1F310;" FontSize="14" Width="22"/>
+                            <TextBlock Text="Networking" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavUser"
+                                 Style="{StaticResource NavBtn}"
+                                 Checked="NavUser_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#x1F464;" FontSize="14" Width="22"/>
+                            <TextBlock Text="User" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavProducts"
+                                 Style="{StaticResource NavBtn}"
+                                 Checked="NavProducts_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#x1F4E6;" FontSize="14" Width="22"/>
+                            <TextBlock Text="Products &amp; Carriers" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+
+                    <!-- Separator before developer section -->
+                    <Separator x:Name="DevSeparator"
+                               Background="#1E2D3D" Margin="8,12"
+                               Visibility="Collapsed"/>
+
+                    <RadioButton x:Name="NavDeveloper"
+                                 Style="{StaticResource NavBtn}"
+                                 Visibility="Collapsed"
+                                 Checked="NavDeveloper_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#x1F527;" FontSize="14" Width="22"/>
+                            <TextBlock Text="Developer" VerticalAlignment="Center"
+                                       Foreground="#FBBF24"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+            </DockPanel>
+        </Border>
+
+        <!-- ═══ Content area ═══ -->
+        <ContentControl x:Name="ContentArea" Grid.Column="1"/>
+
+        <!-- ═══ PIN overlay ═══ -->
+        <Border x:Name="PinOverlay"
+                Grid.ColumnSpan="2"
+                Background="#CC000000"
+                Visibility="Collapsed"
+                Panel.ZIndex="100">
+            <Border Background="White" CornerRadius="14" Padding="36,32"
+                    Width="360"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect ShadowDepth="0" BlurRadius="32"
+                                      Color="#000" Opacity="0.25"/>
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="Developer Access" FontSize="18"
+                               FontWeight="Bold" Foreground="{StaticResource TextPrimary}"
+                               Margin="0,0,0,6"/>
+                    <TextBlock Text="Enter your developer PIN to unlock advanced settings."
+                               FontSize="13" Foreground="{StaticResource TextMuted}"
+                               TextWrapping="Wrap" Margin="0,0,0,24"/>
+
+                    <TextBlock Text="PIN" Style="{StaticResource FieldLabel}"/>
+                    <PasswordBox x:Name="PinInput"
+                                 Style="{StaticResource FieldPassword}"
+                                 MaxLength="8"
+                                 FontSize="20"
+                                 PasswordChar="&#x25CF;"
+                                 KeyDown="PinInput_KeyDown"
+                                 Margin="0,0,0,10"/>
+
+                    <TextBlock x:Name="PinError"
+                               Text="Incorrect PIN. Please try again."
+                               Foreground="{StaticResource ErrorBrush}"
+                               FontSize="12"
+                               Visibility="Collapsed"
+                               Margin="0,0,0,16"/>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel"
+                                Style="{StaticResource BtnGhost}"
+                                Width="90" Margin="0,0,10,0"
+                                Click="PinCancel_Click"/>
+                        <Button Content="Unlock"
+                                Style="{StaticResource BtnPrimary}"
+                                Width="90"
+                                Click="PinUnlock_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
+    </Grid>
+</Window>
