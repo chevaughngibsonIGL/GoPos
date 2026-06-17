@@ -27,7 +27,7 @@ public class Carriers : IAppStorageORM
     public override Dictionary<string, string> Fields() => new()
     {
         { C_ID,           "integer PRIMARY KEY" },
-        { C_CARRIER_ID,   "text NOT NULL" },
+        { C_CARRIER_ID,   "text NOT NULL UNIQUE" },
         { C_CARRIER_NAME, "text NOT NULL UNIQUE" },
     };
 

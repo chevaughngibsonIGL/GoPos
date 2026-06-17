@@ -92,6 +92,15 @@ public sealed class AppStorage
             CreateTable(new Carriers(this));
             CreateTable(new Denoms(this));
 
+            // Migration: CarrierID must be unique so Denoms FK is valid.
+            // CREATE UNIQUE INDEX IF NOT EXISTS is idempotent — safe on every startup.
+            using (var mig = conn.CreateCommand())
+            {
+                mig.CommandText =
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_carriers_carrier_id ON Carriers (CarrierID);";
+                mig.ExecuteNonQuery();
+            }
+
             // AppConfig table used by ConfigRepository (key-value store)
             using var cmd = conn.CreateCommand();
             cmd.CommandText = """
