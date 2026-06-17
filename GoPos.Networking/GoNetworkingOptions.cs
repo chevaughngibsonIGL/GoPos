@@ -1,0 +1,17 @@
+namespace GoPos.Networking;
+
+/// <summary>
+/// Runtime configuration for the networking library.
+/// Populate via AddGoNetworking(opts => { ... }) at application startup.
+/// </summary>
+public sealed class GoNetworkingOptions
+{
+    /// <summary>GoAPI base URL. Override for staging environments.</summary>
+    public string BaseUrl { get; set; } = "https://goapi.interlincgroup.com/";
+
+    /// <summary>Country value sent in device registration requests.</summary>
+    public string Country { get; set; } = "Trinidad";
+
+    /// <summary>HTTP request timeout applied to all API calls.</summary>
+    public TimeSpan HttpTimeout { get; set; } = TimeSpan.FromMinutes(2);
+}

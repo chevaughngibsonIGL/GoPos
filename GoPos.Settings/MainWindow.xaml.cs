@@ -3,6 +3,7 @@ namespace GoPos.Settings;
 using System;
 using System.Windows;
 using System.Windows.Input;
+using GoPos.Data;
 using GoPos.Settings.Views;
 
 public partial class MainWindow : Window
@@ -22,9 +23,29 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        // Set after InitializeComponent so ContentArea is guaranteed non-null
-        NavDevice.IsChecked = true;
-        ContentArea.Content = _deviceView;
+
+        // Auto-navigate to Networking on first run (no merchant ID configured yet)
+        if (IsFirstRun())
+        {
+            NavNetwork.IsChecked = true;
+            ContentArea.Content  = _networkView;
+        }
+        else
+        {
+            NavDevice.IsChecked = true;
+            ContentArea.Content = _deviceView;
+        }
+    }
+
+    private static bool IsFirstRun()
+    {
+        try
+        {
+            var ms = new MerchantSettings();
+            ms.LoadSettings();
+            return string.IsNullOrEmpty(ms.MerchantID);
+        }
+        catch { return false; }
     }
 
     // ── Nav ─────────────────────────────────────────────────────────────────

@@ -16,7 +16,7 @@
             <StackPanel>
                 <TextBlock Text="Networking" FontSize="20" FontWeight="Bold"
                            Foreground="{StaticResource TextPrimary}"/>
-                <TextBlock Text="API credentials and application configuration key-value pairs."
+                <TextBlock Text="Retrieve your merchant configuration from the GoPos server."
                            FontSize="13" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
@@ -35,41 +35,31 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="API Settings" Style="{StaticResource CardTitle}"/>
+                        <TextBlock FontSize="12" Foreground="{StaticResource TextMuted}"
+                                   TextWrapping="Wrap" Margin="0,0,0,16">
+                            Enter your API Key and click Retrieve Details to automatically configure
+                            your branch, lanes, carriers, and products from the GoPos server.
+                        </TextBlock>
 
+                        <TextBlock Text="API Key" Style="{StaticResource FieldLabel}"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="16"/>
-                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Country" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="Country" Style="{StaticResource FieldInput}"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="API Key" Style="{StaticResource FieldLabel}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <PasswordBox x:Name="ApiKey"
-                                                 Style="{StaticResource FieldPassword}"
-                                                 Grid.Column="0"/>
-                                    <Button x:Name="ShowApiKeyBtn" Content="Show"
-                                            Style="{StaticResource BtnGhost}"
-                                            Width="54" Margin="6,0,0,0"
-                                            Grid.Column="1"
-                                            Click="ShowApiKey_Click"/>
-                                </Grid>
-                            </StackPanel>
+                            <PasswordBox x:Name="ApiKey"
+                                         Style="{StaticResource FieldPassword}"
+                                         Grid.Column="0"/>
+                            <Button x:Name="ShowApiKeyBtn" Content="Show"
+                                    Style="{StaticResource BtnGhost}"
+                                    Width="54" Margin="6,0,0,0"
+                                    Grid.Column="1"
+                                    Click="ShowApiKey_Click"/>
                         </Grid>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                            <Button Content="Save API Settings" Style="{StaticResource BtnPrimary}"
-                                    Click="SaveApi_Click"/>
+                            <Button Content="Retrieve Details" Style="{StaticResource BtnPrimary}"
+                                    Click="RetrieveDetails_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -85,7 +75,6 @@
                                        VerticalAlignment="Center" HorizontalAlignment="Right"/>
                         </Grid>
 
-                        <!-- Add / update row -->
                         <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -94,18 +83,15 @@
                                 <ColumnDefinition Width="12"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="NewKey"    Grid.Column="0"
-                                     Style="{StaticResource FieldInput}"
-                                     Tag="Key"/>
-                            <TextBox x:Name="NewValue"  Grid.Column="2"
-                                     Style="{StaticResource FieldInput}"
-                                     Tag="Value"/>
-                            <Button  Content="Add / Update" Grid.Column="4"
-                                     Style="{StaticResource BtnPrimary}"
-                                     Click="AddConfig_Click"/>
+                            <TextBox x:Name="NewKey"   Grid.Column="0"
+                                     Style="{StaticResource FieldInput}" Tag="Key"/>
+                            <TextBox x:Name="NewValue" Grid.Column="2"
+                                     Style="{StaticResource FieldInput}" Tag="Value"/>
+                            <Button Content="Add / Update" Grid.Column="4"
+                                    Style="{StaticResource BtnPrimary}"
+                                    Click="AddConfig_Click"/>
                         </Grid>
 
-                        <!-- Config table -->
                         <DataGrid x:Name="ConfigGrid"
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True"
@@ -122,18 +108,18 @@
                                   SelectionMode="Single"
                                   SelectionUnit="FullRow">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Key"          Binding="{Binding Key}"              Width="*"/>
-                                <DataGridTextColumn Header="Value"        Binding="{Binding Value}"            Width="*"/>
-                                <DataGridTextColumn Header="Last Modified" Binding="{Binding LastModifiedUtc}" Width="160"/>
+                                <DataGridTextColumn Header="Key"           Binding="{Binding Key}"              Width="*"/>
+                                <DataGridTextColumn Header="Value"         Binding="{Binding Value}"            Width="*"/>
+                                <DataGridTextColumn Header="Last Modified" Binding="{Binding LastModifiedUtc}"  Width="160"/>
                             </DataGrid.Columns>
                             <DataGrid.ColumnHeaderStyle>
                                 <Style TargetType="DataGridColumnHeader">
-                                    <Setter Property="Background"   Value="#F1F5F9"/>
-                                    <Setter Property="Foreground"   Value="{StaticResource TextMuted}"/>
-                                    <Setter Property="FontSize"     Value="12"/>
-                                    <Setter Property="FontWeight"   Value="SemiBold"/>
-                                    <Setter Property="Padding"      Value="12,8"/>
-                                    <Setter Property="BorderBrush"  Value="{StaticResource BorderBrush}"/>
+                                    <Setter Property="Background"      Value="#F1F5F9"/>
+                                    <Setter Property="Foreground"      Value="{StaticResource TextMuted}"/>
+                                    <Setter Property="FontSize"        Value="12"/>
+                                    <Setter Property="FontWeight"      Value="SemiBold"/>
+                                    <Setter Property="Padding"         Value="12,8"/>
+                                    <Setter Property="BorderBrush"     Value="{StaticResource BorderBrush}"/>
                                     <Setter Property="BorderThickness" Value="0,0,0,1"/>
                                 </Style>
                             </DataGrid.ColumnHeaderStyle>
@@ -143,13 +129,57 @@
                             <Button Content="Clear Value" Style="{StaticResource BtnDanger}"
                                     Click="DeleteConfig_Click"/>
                             <Button Content="Refresh" Style="{StaticResource BtnGhost}"
-                                    Margin="10,0,0,0"
-                                    Click="RefreshConfig_Click"/>
+                                    Margin="10,0,0,0" Click="RefreshConfig_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
             </StackPanel>
         </ScrollViewer>
+
+        <!-- ═══ Device Token Overlay ═══ -->
+        <Border x:Name="DeviceTokenOverlay"
+                Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="100"
+                Background="#AA000000" Visibility="Collapsed">
+            <Border Background="White" CornerRadius="12" Padding="36"
+                    MaxWidth="440" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Enter Device Token" FontSize="18" FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimary}" Margin="0,0,0,6"/>
+                    <TextBlock FontSize="13" Foreground="{StaticResource TextMuted}"
+                               TextWrapping="Wrap" Margin="0,0,0,20">
+                        Enter the device token provided by your GoPos administrator to
+                        retrieve your merchant configuration.
+                    </TextBlock>
+
+                    <TextBlock Text="Device Token" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="DeviceTokenInput" Style="{StaticResource FieldInput}"
+                             Margin="0,0,0,8"
+                             KeyDown="DeviceTokenInput_KeyDown"/>
+
+                    <TextBlock x:Name="DeviceTokenError"
+                               FontSize="12" Foreground="#DC2626"
+                               TextWrapping="Wrap" Margin="0,0,0,12"
+                               Visibility="Collapsed"/>
+
+                    <!-- Progress indicator -->
+                    <Border x:Name="SetupProgress" Visibility="Collapsed" Margin="0,0,0,16">
+                        <TextBlock Text="Retrieving configuration, please wait…"
+                                   FontSize="13" Foreground="{StaticResource TextMuted}"
+                                   HorizontalAlignment="Center"/>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="DeviceTokenCancelBtn" Content="Cancel"
+                                Style="{StaticResource BtnGhost}" Margin="0,0,10,0"
+                                Click="DeviceTokenCancel_Click"/>
+                        <Button x:Name="DeviceTokenConfirmBtn" Content="Confirm"
+                                Style="{StaticResource BtnPrimary}"
+                                Click="DeviceTokenConfirm_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
     </Grid>
 </UserControl>

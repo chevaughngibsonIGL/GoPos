@@ -10,6 +10,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\GoPos.Data\GoPos.Data.csproj" />
+        <ProjectReference Include="..\GoPos.Networking\GoPos.Networking.csproj" />
     </ItemGroup>
 
     <ItemGroup>

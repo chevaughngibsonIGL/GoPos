@@ -111,17 +111,28 @@
 
                             <StackPanel Grid.Row="0" Grid.Column="0">
                                 <TextBlock Text="Branch ID" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="BranchId" Style="{StaticResource FieldInput}"/>
+                                <TextBox x:Name="BranchId" Style="{StaticResource FieldInput}"
+                                         IsReadOnly="True" Background="#F1F5F9"
+                                         Foreground="{StaticResource TextMuted}"
+                                         ToolTip="Set automatically from server — not editable"/>
                             </StackPanel>
 
                             <StackPanel Grid.Row="0" Grid.Column="2">
                                 <TextBlock Text="Branch Name" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="BranchName" Style="{StaticResource FieldInput}"/>
+                                <TextBox x:Name="BranchName" Style="{StaticResource FieldInput}"
+                                         IsReadOnly="True" Background="#F1F5F9"
+                                         Foreground="{StaticResource TextMuted}"
+                                         ToolTip="Set automatically from server — not editable"/>
                             </StackPanel>
 
                             <StackPanel Grid.Row="2" Grid.Column="0">
                                 <TextBlock Text="Lane No" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="LaneNo" Style="{StaticResource FieldInput}"/>
+                                <ComboBox x:Name="LaneNo"
+                                          Height="38" Padding="10,8" FontSize="14"
+                                          Background="White"
+                                          BorderBrush="{StaticResource BorderBrush}"
+                                          BorderThickness="1"
+                                          VerticalContentAlignment="Center"/>
                             </StackPanel>
 
                             <StackPanel Grid.Row="2" Grid.Column="2">

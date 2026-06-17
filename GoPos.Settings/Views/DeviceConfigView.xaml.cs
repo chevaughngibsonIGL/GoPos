@@ -1,6 +1,7 @@
 namespace GoPos.Settings.Views;
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -82,17 +83,29 @@ public partial class DeviceConfigView : UserControl
 
     private async Task LoadStoreAsync()
     {
-        var sc = await Task.Run(() =>
+        var (sc, lanes) = await Task.Run(() =>
         {
             var s = new StoreConfig();
             s.LoadSettings();
-            return s;
+            var raw = App.Config.GetValue("AvailableLanes") ?? string.Empty;
+            var laneList = string.IsNullOrEmpty(raw)
+                ? new List<string>()
+                : new List<string>(raw.Split(','));
+            return (s, laneList);
         });
 
-        BranchId.Text         = sc.BranchID          ?? string.Empty;
-        BranchName.Text       = sc.BranchName         ?? string.Empty;
-        LaneNo.Text           = sc.LaneNo             ?? string.Empty;
-        PinPadTimeout.Text    = sc.PinPadTimeOut.ToString();
+        BranchId.Text   = sc.BranchID   ?? string.Empty;
+        BranchName.Text = sc.BranchName ?? string.Empty;
+
+        LaneNo.Items.Clear();
+        foreach (var lane in lanes)
+            LaneNo.Items.Add(lane);
+
+        LaneNo.SelectedItem = sc.LaneNo;
+        if (LaneNo.SelectedItem == null && LaneNo.Items.Count > 0)
+            LaneNo.SelectedIndex = 0;
+
+        PinPadTimeout.Text            = sc.PinPadTimeOut.ToString();
         PinPadConfirmPrompt.IsChecked = sc.PinPadConfirmPrompt;
     }
     
@@ -147,7 +160,7 @@ public partial class DeviceConfigView : UserControl
 
             var branchId   = BranchId.Text.Trim();
             var branchName = BranchName.Text.Trim();
-            var lane       = LaneNo.Text.Trim();
+            var lane       = LaneNo.SelectedItem as string ?? string.Empty;
             var confirm = PinPadConfirmPrompt.IsChecked == true;
 
             await Task.Run(() =>
