@@ -1,0 +1,15 @@
+{
+  "CastleNo": "USB\\VID_0CA6&PID_A050",
+  "VerifoneNo": "USB\\VID_193A&PID_1000",
+  "Country": "Trinidad",
+  "ProductMap": {
+    "0000000009200": {
+      "CarrierName": "BMobile",
+      "IglPid": "1225"
+    },
+    "0000000009232": {
+      "CarrierName": "Digicel",
+      "IglPid": "1223"
+    }
+  }
+}

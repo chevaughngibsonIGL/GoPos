@@ -1,0 +1,9 @@
+﻿<Application x:Class="GoPos.TopupAddon.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:GoPos.TopupAddon"
+             >
+    <Application.Resources>
+         
+    </Application.Resources>
+</Application>
