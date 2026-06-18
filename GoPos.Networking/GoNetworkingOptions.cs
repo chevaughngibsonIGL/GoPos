@@ -18,7 +18,7 @@ public sealed class GoNetworkingOptions
    
 
     /// <summary>Country value sent in device registration requests.</summary>
-    public string Country { get; set; } = "Trinidad";
+    public string Country { get; set; } 
 
     /// <summary>HTTP request timeout applied to all API calls.</summary>
     public TimeSpan HttpTimeout { get; set; } = TimeSpan.FromMinutes(2);

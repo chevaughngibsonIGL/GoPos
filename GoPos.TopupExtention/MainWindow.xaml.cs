@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using GoPos.Data;
 using GoPos.Data.Services;
 using GoPos.Networking.Dto;
 using GoPos.Networking.GoApi;
@@ -85,7 +86,6 @@ namespace GoPos.TopupAddon
             var source = HwndSource.FromHwnd(handle);
             source.AddHook(WndProc);
             USBPort.RegisterForDeviceChange(true, handle);
-            CheckPinPadConnection();
         }
 
         private void InitializeUsbDetection()
@@ -251,6 +251,7 @@ namespace GoPos.TopupAddon
             catch (System.Exception ex)
             {
                 Log.Error(ex, "PIN pad worker encountered an error");
+                ErrorLog.Write("Extension Error", $"PIN pad communication error: {ex.GetType().Name}: {ex.Message}");
                 e.Result = new PinPadResult { Success = false,
                     Message = "A communication error occurred with the PIN pad." };
             }
@@ -324,6 +325,7 @@ namespace GoPos.TopupAddon
                     ?? "An unknown error occurred during the transaction.";
                 string code  = errorResult?.Data?.ResponseCode ?? "N/A";
                 Log.Warning("Top-up failed — Code: {Code}, Message: {Message}", code, error);
+                ErrorLog.Write("API Error", $"Top-up failed — Code: {code}, Message: {error}");
                 ShowResultModal(false, "Transaction Failed", $"{error} (Code: {code})");
             }
         }

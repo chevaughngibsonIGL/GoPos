@@ -268,8 +268,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ─── Tab 2: Network Logs ─── -->
-            <TabItem Header="Network Logs" Style="{StaticResource DevTab}">
+            <!-- ─── Tab 2: Application Logs ─── -->
+            <TabItem Header="Application Logs" Style="{StaticResource DevTab}">
                 <Grid Background="{StaticResource PageBg}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -281,7 +281,7 @@
                             BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
                         <Grid>
                             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <TextBlock Text="Network &amp; Application Errors"
+                                <TextBlock Text="Application Logs — Settings &amp; Extension"
                                            FontSize="15" FontWeight="SemiBold"
                                            Foreground="{StaticResource TextPrimary}"/>
                                 <TextBlock x:Name="LogCountText"

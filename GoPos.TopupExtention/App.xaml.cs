@@ -109,6 +109,7 @@ namespace GoPos.TopupAddon
             catch (DeviceNotFoundException ex)
             {
                 Log.Fatal(ex, "Application failed to connect to PIN pad");
+                ErrorLog.Write("Extension Error", $"PIN pad not found at startup: {ex.Message}");
                 MessageBox.Show(
                     "Failed connect to pinpad",
                     "Device not found",
@@ -120,6 +121,7 @@ namespace GoPos.TopupAddon
             catch (System.Exception ex)
             {
                 Log.Fatal(ex, "Application failed to start");
+                ErrorLog.Write("Application Error", $"Startup failed: {ex.GetType().Name}: {ex.Message}");
                 MessageBox.Show(
                     ex.Message,
                     "Startup Error",
@@ -189,13 +191,24 @@ namespace GoPos.TopupAddon
                             .SetBasePath(Directory.GetCurrentDirectory())
                             .AddJsonFile("config.json", optional: true)
                             .Build();
-                        var timeoutSec = int.TryParse(cfg["HttpTimeoutSeconds"], out var t) && t >= 10
-                            ? t : 120;
-                        return new GoNetworkingOptions
+
+                        var configRepo  = sp.GetRequiredService<IConfigRepository>();
+
+                        // SQLite value takes precedence over config.json; fall back to compiled default
+                        var timeoutStr  = configRepo.GetValue("HttpTimeoutSeconds") ?? cfg["HttpTimeoutSeconds"];
+                        var timeoutSec  = int.TryParse(timeoutStr, out var t) && t >= 10 ? t : 120;
+
+                        var opts = new GoNetworkingOptions
                         {
                             Country     = cfg["Country"] ?? "Trinidad",
                             HttpTimeout = TimeSpan.FromSeconds(timeoutSec)
                         };
+
+                        var baseUrl = configRepo.GetValue("ApiBaseUrl");
+                        if (!string.IsNullOrWhiteSpace(baseUrl))
+                            opts.BaseUrl = baseUrl;
+
+                        return opts;
                     });
                     services.AddSingleton<ICredentialManager, CredentialManagerService>();
                     services.AddSingleton<IGoHttpClient, GoHttpClient>();
@@ -216,6 +229,7 @@ namespace GoPos.TopupAddon
                 if (e.Exception is DeviceNotFoundException dnfe)
                 {
                     Log.Error(dnfe, "Unhandled DeviceNotFoundException on dispatcher");
+                    ErrorLog.Write("Extension Error", $"{dnfe.GetType().Name}: {dnfe.Message}");
                     DeviceNotFoundExceptionGlobalExceptionHandler.Handle(dnfe);
                     MessageBox.Show(
                         "Pinpad not found",
@@ -227,6 +241,7 @@ namespace GoPos.TopupAddon
                 else
                 {
                     Log.Fatal(e.Exception, "Unhandled exception on dispatcher");
+                    ErrorLog.Write("Runtime Exception", $"{e.Exception.GetType().Name}: {e.Exception.Message}");
                     GlobalExceptionHandler.Handle(e.Exception);
                     MessageBox.Show(
                         e.Exception.Message,
@@ -321,6 +336,7 @@ namespace GoPos.TopupAddon
                     else if (result.Data?.Status == RegistrationRequestStatus.Awaiting)
                     {
                         Log.Warning("Device authorization pending — status: {Status}", result.Data.Status);
+                        ErrorLog.Write("API Error", $"Device authorization pending: status={result.Data.Status}");
                         MessageBox.Show(
                             "Awaiting Authorization, Please Contact Support",
                             "Device Unauthorized",
@@ -330,8 +346,9 @@ namespace GoPos.TopupAddon
                     }
                     else
                     {
-                        var error = result.Error ?? result.Data?.Status ?? "Unknown";
+                        var error = result.Error ?? result.Data?.Status?.ToString() ?? "Unknown";
                         Log.Warning("Device authorization failed — error: {Error}", error);
+                        ErrorLog.Write("API Error", $"Device authorization failed: {error}");
                         MessageBox.Show(
                             "This Device is not Authorized to transact",
                             "Device Unauthorized",
@@ -349,6 +366,7 @@ namespace GoPos.TopupAddon
             catch (System.Exception ex)
             {
                 Log.Error(ex, "Exception during device authentication");
+                ErrorLog.Write("API Error", $"Device authentication exception: {ex.GetType().Name}: {ex.Message}");
                 MessageBox.Show(
                     $"Device authentication failed: {ex.Message}",
                     "Authentication Error",
