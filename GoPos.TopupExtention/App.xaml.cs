@@ -1,30 +1,24 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using System.Windows;
 using GoPos.Data;
 using GoPos.Data.Services;
+using GoPos.Logger;
 using GoPos.Networking;
 using GoPos.Networking.CredentialManager;
 using GoPos.Networking.Dto;
 using GoPos.Networking.GoApi;
 using GoPos.Networking.Http;
+using GoPos.TopupAddon;
 using GoPos.TopupAddon.Exception;
-using GoPos.TopupAddon.HelperServices;
 using GoPos.TopupAddon.POS;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Newtonsoft.Json.Linq;
 using PinPad;
-using GoPos.Logger;
 using Serilog;
 using Serilog.Events;
-using Newtonsoft.Json.Linq;
 
-namespace GoPos.TopupAddon
+namespace GoPos.TopupExtention
 {
     /// <summary>
     /// Interaction logic for App.xaml
@@ -68,8 +62,6 @@ namespace GoPos.TopupAddon
 
         protected override async void OnStartup(StartupEventArgs e)
         {
-            EnsureConfigExists();
-
             try
             {
                 if (e.Args.Length > 0)
@@ -170,7 +162,7 @@ namespace GoPos.TopupAddon
                     services.AddSingleton<MainWindow>();
                     services.AddSingleton<SerialDevice>(sp =>
                     {
-                        var pinPadManager = POS.TSL.PinPad.GetInstance();
+                        var pinPadManager = TopupAddon.POS.TSL.PinPad.GetInstance();
                         if (pinPadManager.SerialDevice == null)
                         {
                             throw new DeviceNotFoundException("No compatible PIN pad was found.");
@@ -187,20 +179,14 @@ namespace GoPos.TopupAddon
 
                     services.AddSingleton<GoNetworkingOptions>(sp =>
                     {
-                        var cfg = new ConfigurationBuilder()
-                            .SetBasePath(Directory.GetCurrentDirectory())
-                            .AddJsonFile("config.json", optional: true)
-                            .Build();
+                        var configRepo = sp.GetRequiredService<IConfigRepository>();
 
-                        var configRepo  = sp.GetRequiredService<IConfigRepository>();
-
-                        // SQLite value takes precedence over config.json; fall back to compiled default
-                        var timeoutStr  = configRepo.GetValue("HttpTimeoutSeconds") ?? cfg["HttpTimeoutSeconds"];
-                        var timeoutSec  = int.TryParse(timeoutStr, out var t) && t >= 10 ? t : 120;
+                        var timeoutStr = configRepo.GetValue("HttpTimeoutSeconds");
+                        var timeoutSec = int.TryParse(timeoutStr, out var t) && t >= 10 ? t : 120;
 
                         var opts = new GoNetworkingOptions
                         {
-                            Country     = cfg["Country"] ?? "Trinidad",
+                            Country     = configRepo.GetValue("Country") ?? "Trinidad",
                             HttpTimeout = TimeSpan.FromSeconds(timeoutSec)
                         };
 
@@ -374,40 +360,6 @@ namespace GoPos.TopupAddon
                     MessageBoxImage.Error
                 );
                 return false;
-            }
-        }
-
-        private void EnsureConfigExists()
-        {
-            string configPath = Path.Combine(Directory.GetCurrentDirectory(), "config.json");
-
-            if (!File.Exists(configPath))
-            {
-                Log.Warning("config.json not found — writing defaults");
-                var defaultConfig = new Dictionary<string, object>
-                {
-                    ["CastleNo"]   = @"USB\VID_0CA6&PID_A050",
-                    ["VerifoneNo"] = @"USB\VID_193A&PID_1000",
-                    ["Country"]    = "Trinidad",
-                    ["ProductMap"] = new Dictionary<string, object>
-                    {
-                        ["0000000009200"] = new Dictionary<string, string>
-                        {
-                            ["CarrierName"] = "BMobile",
-                            ["IglPid"]      = "1225"
-                        },
-                        ["0000000009232"] = new Dictionary<string, string>
-                        {
-                            ["CarrierName"] = "Digicel",
-                            ["IglPid"]      = "1223"
-                        }
-                    }
-                };
-
-                string json = JsonSerializer.Serialize(defaultConfig,
-                    new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(configPath, json);
-                Log.Information("Default config.json written to {Path}", configPath);
             }
         }
 

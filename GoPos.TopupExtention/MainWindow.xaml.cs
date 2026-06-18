@@ -13,8 +13,7 @@ using GoPos.Data;
 using GoPos.Data.Services;
 using GoPos.Networking.Dto;
 using GoPos.Networking.GoApi;
-using GoPos.TopupAddon.HelperServices;
-using Microsoft.Extensions.Configuration;
+using GoPos.TopupExtention;
 using Serilog;
 using USBClassLibrary;
 using PinPad = GoPos.TopupAddon.POS.TSL.PinPad;
@@ -109,17 +108,15 @@ namespace GoPos.TopupAddon
                 return;
             }
 
-            var builder = new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
-                .AddJsonFile("config.json", optional: true);
+            var pluConfig = new GoPos.Data.PluConfig();
+            pluConfig.LoadSettings();
+            var match = pluConfig.ConfigData.FirstOrDefault(
+                p => string.Equals(p.PluCode, sku, StringComparison.OrdinalIgnoreCase));
 
-            var configuration = builder.Build();
-            var productEntry  = configuration.GetSection($"ProductMap:{sku}").Get<ProductEntry>();
-
-            if (productEntry != null)
+            if (match != null)
             {
-                Carrier = productEntry.CarrierName ?? "(-)";
-                IglPID  = productEntry.IglPid      ?? "(-)";
+                Carrier = match.CarrierName ?? "(-)";
+                IglPID  = match.ProductType  ?? "(-)";
                 Log.Information("Product resolved — SKU: {Sku}, Carrier: {Carrier}, IglPid: {IglPid}",
                     sku, Carrier, IglPID);
                 CarrierTextBox.Text = Carrier;
@@ -127,7 +124,8 @@ namespace GoPos.TopupAddon
             }
             else
             {
-                Log.Warning("SKU {Sku} not found in ProductMap — shutting down", sku);
+                Log.Warning("SKU {Sku} not found in PluConfig table — shutting down", sku);
+                ErrorLog.Write("Application Error", $"SKU {sku} not found in PluConfig table");
                 MessageBox.Show($"SKU {sku} not found in configuration.",
                     "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Application.Current.Shutdown();
