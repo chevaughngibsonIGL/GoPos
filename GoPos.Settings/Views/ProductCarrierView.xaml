@@ -129,35 +129,61 @@
                                 BorderThickness="1" CornerRadius="8" Padding="16,14" Margin="0,0,0,14"
                                 Visibility="Collapsed">
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="12"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="12"/>
-                                    <ColumnDefinition Width="140"/>
-                                    <ColumnDefinition Width="12"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="PLU Code (barcode)" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="NewPluCode" Style="{StaticResource FieldInput}"
-                                             FontFamily="Consolas" MaxLength="50"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Carrier" Style="{StaticResource FieldLabel}"/>
-                                    <ComboBox x:Name="NewPluCarrier"
-                                              Height="36" FontSize="13"
-                                              VerticalContentAlignment="Center"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="4">
-                                    <TextBlock Text="IGL PID (GoAPI)" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="NewIglPid" Style="{StaticResource FieldInput}"
-                                             MaxLength="30"/>
-                                </StackPanel>
-                                <Button Grid.Column="6" Content="Add Mapping"
-                                        Style="{StaticResource BtnPrimary}"
-                                        VerticalAlignment="Bottom"
-                                        Click="AddProductMap_Click"/>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="10"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="PLU Code (barcode / SKU)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="NewPluCode" Style="{StaticResource FieldInput}"
+                                                 FontFamily="Consolas" MaxLength="50"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Product Name" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="NewProductName" Style="{StaticResource FieldInput}"
+                                                 MaxLength="100"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Carrier" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="NewPluCarrier"
+                                                  Height="36" FontSize="13"
+                                                  VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="IGL Product ID" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="NewIglPid" Style="{StaticResource FieldInput}"
+                                                 MaxLength="30"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Amount (blank = DTU)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="NewAmount" Style="{StaticResource FieldInput}"
+                                                 MaxLength="12"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="4" Content="Add Mapping"
+                                            Style="{StaticResource BtnPrimary}"
+                                            VerticalAlignment="Bottom"
+                                            Click="AddProductMap_Click"/>
+                                </Grid>
                             </Grid>
                         </Border>
 
@@ -177,9 +203,11 @@
                                   SelectionMode="Single"
                                   SelectionUnit="FullRow">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="PLU Code"    Binding="{Binding PluCode}"     Width="*"/>
-                                <DataGridTextColumn Header="Carrier"     Binding="{Binding CarrierName}" Width="*"/>
-                                <DataGridTextColumn Header="IGL PID"     Binding="{Binding IglPid}"      Width="120"/>
+                                <DataGridTextColumn Header="PLU Code"     Binding="{Binding PluCode}"       Width="*"/>
+                                <DataGridTextColumn Header="Product Name" Binding="{Binding ProductName}"   Width="*"/>
+                                <DataGridTextColumn Header="Carrier"      Binding="{Binding CarrierName}"   Width="*"/>
+                                <DataGridTextColumn Header="IGL Product"  Binding="{Binding IGLProductId}"  Width="120"/>
+                                <DataGridTextColumn Header="Amount"       Binding="{Binding AmountDisplay}" Width="90"/>
                             </DataGrid.Columns>
                             <DataGrid.ColumnHeaderStyle>
                                 <Style TargetType="DataGridColumnHeader">

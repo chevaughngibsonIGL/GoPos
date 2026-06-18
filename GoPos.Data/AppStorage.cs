@@ -65,8 +65,8 @@ public sealed class AppStorage
     private static string ResolveDefaultDbPath()
     {
         var asm = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
-        string company = asm.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company ?? "GoPos";
-        string product  = asm.GetCustomAttribute<AssemblyProductAttribute>()?.Product  ?? "TopupAddon";
+        string company = "Interlinc";
+        string product  = "GoPos";
 
         string dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -84,6 +84,8 @@ public sealed class AppStorage
             var conn = Connection();
             ApplyPragmas(conn);
 
+        
+
             // Bootstrap every ORM-managed table
             CreateTable(new MerchantSettings(this));
             CreateTable(new PluConfig(this));
@@ -91,6 +93,9 @@ public sealed class AppStorage
             CreateTable(new UserSession(this));
             CreateTable(new Carriers(this));
             CreateTable(new Denoms(this));
+
+            // Migration: add columns introduced in schema v2 (PluConfig simplification)
+            MigratePluConfig(conn);
 
             // Migration: CarrierID must be unique so Denoms FK is valid.
             // CREATE UNIQUE INDEX IF NOT EXISTS is idempotent — safe on every startup.
@@ -118,6 +123,38 @@ public sealed class AppStorage
         {
             _log.LogError(ex, "AppStorage initialisation failed");
             throw;
+        }
+    }
+
+    private static void MigratePluConfig(SqliteConnection conn)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var pragma = conn.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA table_info(PluConfig);";
+            using var r = pragma.ExecuteReader();
+            while (r.Read()) columns.Add(r["name"].ToString()!);
+        }
+
+        if (!columns.Contains("ProductName"))
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "ALTER TABLE PluConfig ADD COLUMN ProductName TEXT NOT NULL DEFAULT '';";
+            cmd.ExecuteNonQuery();
+        }
+
+        if (!columns.Contains("IGLProductId"))
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "ALTER TABLE PluConfig ADD COLUMN IGLProductId TEXT NOT NULL DEFAULT '';";
+            cmd.ExecuteNonQuery();
+
+            if (columns.Contains("ProductType"))
+            {
+                using var copy = conn.CreateCommand();
+                copy.CommandText = "UPDATE PluConfig SET IGLProductId = ProductType;";
+                copy.ExecuteNonQuery();
+            }
         }
     }
 

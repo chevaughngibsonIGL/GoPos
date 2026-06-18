@@ -1,3 +1,5 @@
+using GoPos.Data;
+
 namespace GoPos.Networking.GoApi;
 
 using GoPos.Networking.CredentialManager;
@@ -217,16 +219,19 @@ public sealed class GoApiService : IGoApiService
         catch (TimeoutException ex)
         {
             _log.LogWarning(ex, "[GoApiService] RetrieveSetup timed out");
+            ErrorLog.Write("Network Error", $"RetrieveSetup timed out: {ex.GetType().Name}: {ex.Message}");
             return ApiResult<SetupResponse>.Fail("Request timed out. Check your internet connection.");
         }
         catch (HttpRequestException ex)
         {
             _log.LogWarning(ex, "[GoApiService] RetrieveSetup network error");
+            ErrorLog.Write("Network Error", $"RetrieveSetup network error: {ex.GetType().Name}: {ex.Message}");
             return ApiResult<SetupResponse>.Fail($"Network error: {ex.Message}");
         }
         catch (Exception ex)
         {
             _log.LogError(ex, "[GoApiService] RetrieveSetup unexpected error");
+            ErrorLog.Write("Network Error", $"RetrieveSetup unexpected error: {ex.GetType().Name}: {ex.Message}");
             return ApiResult<SetupResponse>.Fail($"Unexpected error: {ex.Message}");
         }
     }

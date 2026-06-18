@@ -1,0 +1,11 @@
+- no architectural rewrites
+- preserve naming conventions
+- minimal diffs only
+- no unnecessary abstractions
+- preserve backward compatibility
+- no dependency changes
+- protected directories
+- testing requirements
+- after each prompt create a git commit with a clear message summarizing the changes made, tradeoffs, and assumptions
+- Never update the Files is the POS directory 
+- Ensure that the application remains functional and stable after each change, and that all existing tests continue to pass without modification. If new tests are necessary to cover the changes made

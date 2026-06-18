@@ -34,7 +34,6 @@
                     <TextBlock x:Name="VersionLabel"
                                Text="v1.0.1" Foreground="#334155"
                                FontSize="11" Cursor="Hand"
-                               ToolTip="Click 5 times to access developer settings"
                                MouseLeftButtonDown="VersionLabel_Click"/>
                 </StackPanel>
 

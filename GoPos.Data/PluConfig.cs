@@ -20,9 +20,9 @@ public class PluConfig : IAppStorageORM
     private const string C_CARRIER_NAME = "CarrierName";
     private const string C_MERCHANT_ID  = "MerchantID";
     private const string C_PLU_CODE     = "PluCode";
-    private const string C_AMOUNT       = "Amount";
-    private const string C_IGLProductId = "IGLProductId";
     private const string C_PRODUCT_NAME = "ProductName";
+    private const string C_IGL_PRODUCT  = "IGLProductId";
+    private const string C_AMOUNT       = "Amount";
 
     private List<PluConfigProperties> _configs = new();
 
@@ -31,13 +31,15 @@ public class PluConfig : IAppStorageORM
 
     public PluConfig(PluConfigProperties config)
     {
-        _appStorage = AppStorage.Instance;
-        ID          = config.ID;
-        CarrierID   = config.CarrierID;
-        PluCode     = config.PluCode;
-        Amount      = config.Amount;
-        ProductName = config.ProductName;
-        IGLProductId = config.ProductName;
+        _appStorage  = AppStorage.Instance;
+        ID           = config.ID;
+        CarrierID    = config.CarrierID;
+        CarrierName  = config.CarrierName;
+        MerchantID   = config.MerchantID;
+        PluCode      = config.PluCode;
+        ProductName  = config.ProductName;
+        IGLProductId = config.IGLProductId;
+        Amount       = config.Amount;
     }
 
     public override void Init() => _appStorage.CreateTable(this);
@@ -51,8 +53,9 @@ public class PluConfig : IAppStorageORM
         { C_CARRIER_NAME, "text NOT NULL" },
         { C_MERCHANT_ID,  "text NOT NULL" },
         { C_PLU_CODE,     "text NOT NULL" },
-        { C_AMOUNT,       "real" },
-        { IGLProductId, "text NOT NULL" },
+        { C_PRODUCT_NAME, "text NOT NULL" },
+        { C_IGL_PRODUCT,  "text NOT NULL" },
+        { C_AMOUNT,       "real" },            // nullable — NULL means DTU (variable amount)
     };
 
     public override void SaveSettings()
@@ -66,9 +69,13 @@ public class PluConfig : IAppStorageORM
             { C_CARRIER_NAME, CarrierName },
             { C_MERCHANT_ID,  MerchantID },
             { C_PLU_CODE,     PluCode },
-            { C_AMOUNT,       Amount?.ToString() ?? "0" },
-            { C_IGLProductId, IGLProductId ?? string.Empty },
+            { C_PRODUCT_NAME, ProductName ?? string.Empty },
+            { C_IGL_PRODUCT,  IGLProductId ?? string.Empty },
         };
+
+        // Omit Amount when null so SQLite stores NULL (DTU product)
+        if (Amount.HasValue)
+            data[C_AMOUNT] = Amount.Value.ToString(CultureInfo.InvariantCulture);
 
         _appStorage.InsertQuery(this, data);
     }
@@ -88,10 +95,9 @@ public class PluConfig : IAppStorageORM
 
             while (reader.Read())
             {
-                var raw = reader[C_AMOUNT].ToString();
-                decimal? amt = string.IsNullOrEmpty(raw) ? null : decimal.Parse(raw);
+                var rawAmt = reader[C_AMOUNT].ToString();
+                decimal? amt = string.IsNullOrEmpty(rawAmt) ? null : decimal.Parse(rawAmt);
 
-                var productType = reader["ProductType"].ToString();
                 _configs.Add(new PluConfigProperties
                 {
                     ID           = int.Parse(reader[C_ID].ToString() ?? "0"),
@@ -99,10 +105,9 @@ public class PluConfig : IAppStorageORM
                     CarrierName  = reader[C_CARRIER_NAME].ToString(),
                     MerchantID   = reader[C_MERCHANT_ID].ToString(),
                     PluCode      = reader[C_PLU_CODE].ToString(),
+                    ProductName  = reader[C_PRODUCT_NAME].ToString(),
+                    IGLProductId = reader[C_IGL_PRODUCT].ToString(),
                     Amount       = amt,
-                    ProductType  = productType,
-                    IGLProductId = productType,
-                    ProductName  = productType,
                 });
             }
         }
@@ -126,7 +131,6 @@ public class PluConfig : IAppStorageORM
         using var reader = new StreamReader(filename);
         using var csv    = new CsvReader(reader, CultureInfo.InvariantCulture);
 
-        // Materialise the lazy IEnumerable before the reader is disposed
         var records = csv.GetRecords<PluConfigProperties>().ToList();
         if (records.Count == 0)
             throw new ApplicationException("No records found in CSV file.");
@@ -140,14 +144,16 @@ public class PluConfig : IAppStorageORM
             {
                 var data = new Dictionary<string, string>
                 {
-                    { C_ID,           r.ID.ToString() },
                     { C_CARRIER_ID,   r.CarrierID   ?? string.Empty },
                     { C_CARRIER_NAME, r.CarrierName ?? string.Empty },
                     { C_MERCHANT_ID,  merchantId },
                     { C_PLU_CODE,     r.PluCode     ?? string.Empty },
-                    { C_AMOUNT,       r.Amount?.ToString() ?? "0" },
                     { C_PRODUCT_NAME, r.ProductName ?? string.Empty },
+                    { C_IGL_PRODUCT,  r.IGLProductId ?? string.Empty },
                 };
+                if (r.Amount.HasValue)
+                    data[C_AMOUNT] = r.Amount.Value.ToString(CultureInfo.InvariantCulture);
+
                 _appStorage.InsertQuery(this, data);
             }
 
@@ -162,10 +168,6 @@ public class PluConfig : IAppStorageORM
 
     // ── query helpers ─────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Finds the first PLU entry for the given merchant, carrier name, and amount
-    /// and populates the current instance's properties.
-    /// </summary>
     public void FindByCarrierAmount(string carrierName, decimal amount)
     {
         try
@@ -186,11 +188,12 @@ public class PluConfig : IAppStorageORM
             using var reader = cmd.ExecuteReader();
             if (reader.Read())
             {
-                CarrierID   = reader[C_CARRIER_ID].ToString();
-                CarrierName = reader[C_CARRIER_NAME].ToString();
-                MerchantID  = reader[C_MERCHANT_ID].ToString();
-                PluCode     = reader[C_PLU_CODE].ToString();
-                IGLProductId = reader[C_IGLProductId].ToString();
+                CarrierID    = reader[C_CARRIER_ID].ToString();
+                CarrierName  = reader[C_CARRIER_NAME].ToString();
+                MerchantID   = reader[C_MERCHANT_ID].ToString();
+                PluCode      = reader[C_PLU_CODE].ToString();
+                ProductName  = reader[C_PRODUCT_NAME].ToString();
+                IGLProductId = reader[C_IGL_PRODUCT].ToString();
                 var raw = reader[C_AMOUNT].ToString();
                 Amount = string.IsNullOrEmpty(raw) ? null : decimal.Parse(raw);
             }
@@ -209,12 +212,12 @@ public class PluConfig : IAppStorageORM
         private set => _configs = value;
     }
 
-    public int      ID          { get; set; }
-    public string?  CarrierID   { get; set; }
-    public string?  CarrierName { get; set; }
-    public string?  MerchantID  { get; set; }
-    public string?  PluCode     { get; set; }
-    public decimal? Amount      { get; set; }
+    public int      ID           { get; set; }
+    public string?  CarrierID    { get; set; }
+    public string?  CarrierName  { get; set; }
+    public string?  MerchantID   { get; set; }
+    public string?  PluCode      { get; set; }
+    public string?  ProductName  { get; set; }
     public string?  IGLProductId { get; set; }
-    public string?  ProductName { get; set; }
+    public decimal? Amount       { get; set; }
 }

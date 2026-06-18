@@ -42,40 +42,39 @@ GoPos.TopupExtention.exe CLERKID 50.00 BARCODE           ← legacy positional f
 
 `App.cs → OnStartup()` runs in this order:
 
-1. `GoLogger.Initialize("GoPos.TopupAddon")` — sets up the Serilog pipeline writing to `%COMMONAPPDATA%\GoPos\TopupAddon\Logs\GoPos.TopupAddon-.log`. Starts at Fatal level (logging off).
+1. `GoLogger.Initialize("GoPos.TopupAddon")` — sets up the Serilog pipeline. Starts at Fatal level (logging off).
 2. `InitializeLoggingFromStorage()` — opens the shared SQLite database and reads `LogEnabled`/`LogLevel` keys (written by GoPos.Settings DeveloperView). If logging is enabled, calls `GoLogger.Enable(level)` before any business logic runs. On startup failure (DB not found) logging stays off silently.
-3. `GoLogger.WatchForChanges()` — starts a `FileSystemWatcher` on the JSON log-config file. If a developer changes the level in GoPos.Settings while TopupExtention is running, the change propagates immediately via `LevelSwitch`. SQLite handles cross-startup persistence; the watcher handles live cross-process sync.
-3. `ConfigureHost()` — builds a `Microsoft.Extensions.Hosting` DI container. Services registered:
+3. `GoLogger.WatchForChanges()` — starts a `FileSystemWatcher` on the JSON log-config file. If a developer changes the level in GoPos.Settings while TopupExtention is running, the change propagates immediately via `LevelSwitch`.
+4. `ConfigureHost()` — builds a `Microsoft.Extensions.Hosting` DI container. Services registered:
    - `IConfigRepository → ConfigRepository` (GoPos.Data — shared SQLite store, same DB as GoPos.Settings)
-   - `GoNetworkingOptions` — reads `Country` and `HttpTimeoutSeconds` from `config.json`; defaults to 120 s
+   - `GoNetworkingOptions` — reads `Country`, `ApiBaseUrl`, and `HttpTimeoutSeconds` from the shared SQLite `AppConfig` table; defaults to 120 s and production URL.
    - `ICredentialManager → CredentialManagerService` (GoPos.Networking — Windows Credential Store wrapper)
    - `IGoHttpClient → GoHttpClient` (GoPos.Networking — RestSharp wrapper)
    - `IGoApiService → GoPos.Networking.GoApi.GoApiService`
    - `MainWindow`, `TopUpArgs`
-4. `EnsureConfigExists()` — writes a default `config.json` next to the executable if one does not exist.
 5. `AuthenticateDevice()` — calls `credentialManager.GetClaims()`. If claims are null or the JWT is expired, calls `apiService.AuthorizeDevice()` which POSTs to `/api/v2/DesktopTerminal/RegisterDevice`. Returns `ApiResult<RegistrationResponse>`. A valid JWT is required before the main window opens.
 6. `MainWindow` is resolved from DI and shown.
 
+**First-run requirement:** GoPos.TopupExtention has no fallback data. The `PluConfig` table must be populated by running Retrieve Details in GoPos.Settings before the extension can process any transactions. If `PluConfig` is empty, the extension shuts down immediately with an error when any SKU lookup fails.
+
 If a PIN pad is not found during DI resolution, a `DeviceNotFoundException` is thrown, a message is shown, and the application shuts down.
 
-### Product lookup from config.json
+### Product lookup (SQLite PluConfig)
 
-`MainWindow → PopulateFieldsFromCliInput()` reads the SKU from `TopUpArgs.sku` and looks it up in `config.json` under the `ProductMap` section:
+`MainWindow → PopulateFieldsFromCliInput()` reads the SKU from `TopUpArgs.sku` and looks it up in the `PluConfig` SQLite table:
 
-```json
-{
-  "ProductMap": {
-    "BARCODE_VALUE": {
-      "CarrierName": "Bmobile",
-      "IglPid": "123"
-    }
-  }
-}
+```csharp
+var pluConfig = new GoPos.Data.PluConfig();
+pluConfig.LoadSettings();
+var match = pluConfig.ConfigData.FirstOrDefault(
+    p => string.Equals(p.PluCode, sku, StringComparison.OrdinalIgnoreCase));
 ```
 
-`CarrierName` is displayed in the UI. `IglPid` (the GoAPI product identifier) is passed in the transaction request. If the SKU is not found the application shuts down immediately with a message.
+`match.CarrierName` is displayed in the UI. `match.ProductType` (the GoAPI IGL product identifier) is passed in the transaction request. If the SKU is not found the application shuts down immediately with an error.
 
-> **config.json is read-only at runtime.** Never write to it from code. Product data in the SQLite database (PluConfig table) is the editable store; `config.json` is the legacy lookup used by this app.
+**PluConfig column naming invariant:** The `ProductType` column holds the IGL product ID (e.g. `"1223"`). All raw SQL statements in the codebase reference this column as `"ProductType"`. The ORM constant `C_IGLProductId` and the `PluConfigProperties.IGLProductId` property are aliases — `LoadSettings()` reads from `"ProductType"` and populates all three (`ProductType`, `IGLProductId`, `ProductName`) for backward compatibility. Do not rename this column.
+
+**API mapping:** The Setup API returns `productName` as the PLU barcode (e.g. `"0000000009232"`) and `productId` as the IGL product ID (e.g. `1223`). `NetworkingView.PopulateFromSetupResponse` maps `productName → PluCode` and `productId → ProductType`. This is correct — do not change it.
 
 ### Transaction flow
 
@@ -210,9 +209,13 @@ The show/hide button on the device token field works by overlaying a read-only `
 
 ### Database location
 
-`%COMMONAPPDATA%\GoPos\TopupAddon\GoPos.db`
+Both `GoPos.TopupExtention` and `GoPos.Settings` share the same SQLite database:
 
-On Windows this resolves to `C:\ProgramData\GoPos\TopupAddon\GoPos.db`.
+```
+C:\ProgramData\Interlinc\GoPos\AppStorage.db
+```
+
+This path is resolved by `AppStorage.ResolveDefaultDbPath()` using `Environment.SpecialFolder.CommonApplicationData` + `"Interlinc"` + `"GoPos"`. Neither application overrides the path — both call `AppStorage.Configure()` with no `dbPath` argument and receive the default. Do not pass an explicit path at startup unless you are writing a test harness.
 
 ### AppStorage
 
@@ -371,12 +374,12 @@ Key security rules:
 | Device token | Windows Credential Manager `GoPos_DeviceToken` | GoPos.Settings (via API response) | GoPos.TopupExtention |
 | Merchant ID / Terminal ID / Terminal password | SQLite `MerchantSettings` | GoPos.Settings | GoPos.TopupExtention (legacy via AppRoutines) |
 | Branch / lane / PIN pad timeout | SQLite `StoreConfig` | GoPos.Settings | GoPos.TopupExtention (legacy via AppRoutines) |
-| Carriers and products | SQLite `Carriers` + `PluConfig` | GoPos.Settings | GoPos.Settings (Products view) |
+| Carriers and products | SQLite `Carriers` + `PluConfig` | GoPos.Settings (via Retrieve Details) | GoPos.TopupExtention (SKU lookup), GoPos.Settings (Products view) |
 | Available lanes | `AppConfig["AvailableLanes"]` | GoPos.Settings | GoPos.Settings (lane dropdown) |
 | Min/max transaction amounts | `AppConfig["MinAmount"]` / `["MaxAmount"]` | GoPos.Settings | Available for enforcement in TopupExtention |
 | PIN pad device list | `AppConfig["PinPadDevices"]` (JSON) | GoPos.Settings Developer Mode | GoPos.Settings Device Config |
 | Selected PIN pad | `AppConfig["SelectedPinPad"]` | GoPos.Settings Device Config | GoPos.TopupExtention (via PinPadStore) |
-| Product map (legacy) | `config.json` `ProductMap` section | Deployment / manual only | GoPos.TopupExtention `MainWindow` |
+| Product map | SQLite `PluConfig` (`PluCode`, `ProductType`) | GoPos.Settings (Retrieve Details) | GoPos.TopupExtention `MainWindow` |
 | Log level | `%COMMONAPPDATA%\...\log-config.json` | GoPos.Settings Developer Mode | Both apps at startup; TopupExtention via FileSystemWatcher |
 | PIN pad serial config | `%COMMONAPPDATA%\...\config.dat` | GoPos.TopupExtention (auto-detect) | GoPos.TopupExtention `AppRoutines` |
 

@@ -16,7 +16,7 @@
 - Preserve backward compatibility.
 - Never delete tests.
 - Never introduce new dependencies without approval.
-
+- Never make any changes to the files in the POS
 ## Output Requirements
 Before coding:
 1. Explain planned changes.

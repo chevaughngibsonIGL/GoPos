@@ -162,8 +162,10 @@ public partial class NetworkingView : UserControl
             }
 
             // ⑤ Products — replace all
-            // PluCode = ProductName from API (the barcode the POS passes as SKU)
-            // ProductType = ProductId (IglPid sent in transaction requests)
+            // PluCode      = productName from API (the PLU barcode the POS scanner sends as SKU)
+            // ProductName  = carrierName (human-readable display; API does not return a separate display name)
+            // IGLProductId = productId from API (identifier sent in transaction requests)
+            // Amount       omitted → NULL → treated as DTU (variable-amount product)
             if (data.Products?.Count > 0)
             {
                 var ms = new MerchantSettings();
@@ -183,13 +185,14 @@ public partial class NetworkingView : UserControl
                     carrierLookup.TryGetValue(p.CarrierId, out var carrierName);
                     using var ins = conn.CreateCommand();
                     ins.CommandText =
-                        "INSERT INTO PluConfig (CarrierID, CarrierName, MerchantID, PluCode, Amount, ProductType) " +
-                        "VALUES (@cid, @cname, @mid, @plu, 0, @pid);";
-                    ins.Parameters.AddWithValue("@cid",   p.CarrierId.ToString());
-                    ins.Parameters.AddWithValue("@cname", carrierName ?? string.Empty);
-                    ins.Parameters.AddWithValue("@mid",   merchantId);
-                    ins.Parameters.AddWithValue("@plu",   p.ProductName);
-                    ins.Parameters.AddWithValue("@pid",   p.ProductId.ToString());
+                        "INSERT INTO PluConfig (CarrierID, CarrierName, MerchantID, PluCode, ProductName, IGLProductId) " +
+                        "VALUES (@cid, @cname, @mid, @plu, @pname, @iglpid);";
+                    ins.Parameters.AddWithValue("@cid",    p.CarrierId.ToString());
+                    ins.Parameters.AddWithValue("@cname",  carrierName ?? string.Empty);
+                    ins.Parameters.AddWithValue("@mid",    merchantId);
+                    ins.Parameters.AddWithValue("@plu",    p.ProductName);
+                    ins.Parameters.AddWithValue("@pname",  carrierName ?? string.Empty);
+                    ins.Parameters.AddWithValue("@iglpid", p.ProductId.ToString());
                     ins.ExecuteNonQuery();
                 }
             }

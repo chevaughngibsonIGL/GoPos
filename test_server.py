@@ -42,10 +42,13 @@ SETUP_RESPONSE = {
     "jwtToken":   None,          # populated at runtime via _make_jwt()
     "branchId":   "BR001",
     "branchName": "Test Branch — Downtown",
+    "terminalId": "8475643",
+    "MerchantId": "82342342475643",
     "lanes": [
         "Lane 1",
         "Lane 2",
         "Lane 3",
+        
     ],
     "usbIdentifiers": [
         {"deviceType": "CastleNo",   "vidPid": "USB\\VID_0CA6&PID_A050"},
@@ -56,12 +59,8 @@ SETUP_RESPONSE = {
         {"carrierId": 2, "carrierName": "BMobile"},
     ],
     "products": [
-        {"productId": 1223, "productName": "Digicel Top Up $100",  "carrierId": 1},
-        {"productId": 1224, "productName": "Digicel Top Up $200",  "carrierId": 1},
-        {"productId": 1225, "productName": "Digicel Top Up $500",  "carrierId": 1},
-        {"productId": 1226, "productName": "BMobile Top Up $100",  "carrierId": 2},
-        {"productId": 1227, "productName": "BMobile Top Up $200",  "carrierId": 2},
-        {"productId": 1228, "productName": "BMobile Top Up $500",  "carrierId": 2},
+        {"productId": 1223, "productName": "0000000009232",  "carrierId": 1},
+        {"productId": 1225, "productName": "0000000009200",  "carrierId": 2},
     ],
 }
 

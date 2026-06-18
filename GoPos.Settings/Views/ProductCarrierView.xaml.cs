@@ -62,17 +62,22 @@ public partial class ProductCarrierView : UserControl
             var list = new List<ProductMapRow>();
             var conn = AppStorage.Instance.Connection();
             using var cmd = conn.CreateCommand();
-            // IglPid is stored in PluConfig.ProductType
             cmd.CommandText =
-                "SELECT PluCode, CarrierName, ProductType FROM PluConfig ORDER BY CarrierName, PluCode;";
+                "SELECT PluCode, ProductName, CarrierName, IGLProductId, Amount " +
+                "FROM PluConfig ORDER BY CarrierName, PluCode;";
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
+            {
+                var rawAmt = reader["Amount"].ToString();
                 list.Add(new ProductMapRow
                 {
-                    PluCode     = reader["PluCode"].ToString()      ?? string.Empty,
-                    CarrierName = reader["CarrierName"].ToString()  ?? string.Empty,
-                    IglPid      = reader["ProductType"].ToString()  ?? string.Empty,
+                    PluCode      = reader["PluCode"].ToString()      ?? string.Empty,
+                    ProductName  = reader["ProductName"].ToString()  ?? string.Empty,
+                    CarrierName  = reader["CarrierName"].ToString()  ?? string.Empty,
+                    IGLProductId = reader["IGLProductId"].ToString() ?? string.Empty,
+                    AmountDisplay = string.IsNullOrEmpty(rawAmt) ? "DTU" : rawAmt,
                 });
+            }
             return list;
         });
 
@@ -182,12 +187,14 @@ public partial class ProductCarrierView : UserControl
 
     private async void AddProductMap_Click(object sender, RoutedEventArgs e)
     {
-        var plu    = NewPluCode.Text.Trim();
-        var iglPid = NewIglPid.Text.Trim();
+        var plu         = NewPluCode.Text.Trim();
+        var productName = NewProductName.Text.Trim();
+        var iglPid      = NewIglPid.Text.Trim();
+        var amtText     = NewAmount.Text.Trim();
 
         if (string.IsNullOrWhiteSpace(plu) || string.IsNullOrWhiteSpace(iglPid))
         {
-            ShowStatus("PLU Code is required.", isError: true);
+            ShowStatus("PLU Code and IGL Product ID are required.", isError: true);
             return;
         }
 
@@ -197,12 +204,22 @@ public partial class ProductCarrierView : UserControl
             return;
         }
 
+        decimal? amount = null;
+        if (!string.IsNullOrWhiteSpace(amtText))
+        {
+            if (!decimal.TryParse(amtText, out var parsed))
+            {
+                ShowStatus("Amount must be a valid number, or leave blank for DTU.", isError: true);
+                return;
+            }
+            amount = parsed;
+        }
+
         var carrierName = selected.Content?.ToString() ?? string.Empty;
         var carrierId   = selected.Tag?.ToString()     ?? string.Empty;
 
         try
         {
-            // Load MerchantID so we can satisfy the NOT NULL constraint on PluConfig
             var merchantId = await Task.Run(() =>
             {
                 var ms = new MerchantSettings();
@@ -216,21 +233,27 @@ public partial class ProductCarrierView : UserControl
                 using var trn = conn.BeginTransaction();
                 try
                 {
-                    // PluCode has no UNIQUE constraint — delete any existing row first
                     using var del = conn.CreateCommand();
                     del.CommandText = "DELETE FROM PluConfig WHERE PluCode = @plu;";
                     del.Parameters.AddWithValue("@plu", plu);
                     del.ExecuteNonQuery();
 
+                    var sql = amount.HasValue
+                        ? "INSERT INTO PluConfig (CarrierID, CarrierName, MerchantID, PluCode, ProductName, IGLProductId, Amount) " +
+                          "VALUES (@cid, @cname, @mid, @plu, @pname, @iglpid, @amt);"
+                        : "INSERT INTO PluConfig (CarrierID, CarrierName, MerchantID, PluCode, ProductName, IGLProductId) " +
+                          "VALUES (@cid, @cname, @mid, @plu, @pname, @iglpid);";
+
                     using var ins = conn.CreateCommand();
-                    ins.CommandText =
-                        "INSERT INTO PluConfig (CarrierID, CarrierName, MerchantID, PluCode, Amount, ProductType) " +
-                        "VALUES (@cid, @cname, @mid, @plu, 0, @pid);";
-                    ins.Parameters.AddWithValue("@cid",   carrierId);
-                    ins.Parameters.AddWithValue("@cname", carrierName);
-                    ins.Parameters.AddWithValue("@mid",   merchantId);
-                    ins.Parameters.AddWithValue("@plu",   plu);
-                    ins.Parameters.AddWithValue("@pid",   iglPid);
+                    ins.CommandText = sql;
+                    ins.Parameters.AddWithValue("@cid",    carrierId);
+                    ins.Parameters.AddWithValue("@cname",  carrierName);
+                    ins.Parameters.AddWithValue("@mid",    merchantId);
+                    ins.Parameters.AddWithValue("@plu",    plu);
+                    ins.Parameters.AddWithValue("@pname",  productName.Length > 0 ? productName : carrierName);
+                    ins.Parameters.AddWithValue("@iglpid", iglPid);
+                    if (amount.HasValue)
+                        ins.Parameters.AddWithValue("@amt", (double)amount.Value);
                     ins.ExecuteNonQuery();
 
                     trn.Commit();
@@ -243,9 +266,12 @@ public partial class ProductCarrierView : UserControl
             });
 
             NewPluCode.Clear();
+            NewProductName.Clear();
             NewIglPid.Clear();
+            NewAmount.Clear();
             await LoadProductMapAsync();
-            ShowStatus($"Mapping '{plu}' → {carrierName} saved.");
+            var label = amount.HasValue ? $"${amount:F2}" : "DTU";
+            ShowStatus($"Mapping '{plu}' → {carrierName} ({label}) saved.");
         }
         catch (Exception ex)
         {
@@ -309,8 +335,10 @@ public partial class ProductCarrierView : UserControl
 
     private sealed class ProductMapRow
     {
-        public string PluCode     { get; init; } = string.Empty;
-        public string CarrierName { get; init; } = string.Empty;
-        public string IglPid      { get; init; } = string.Empty;
+        public string PluCode        { get; init; } = string.Empty;
+        public string ProductName    { get; init; } = string.Empty;
+        public string CarrierName    { get; init; } = string.Empty;
+        public string IGLProductId   { get; init; } = string.Empty;
+        public string AmountDisplay  { get; init; } = string.Empty;
     }
 }

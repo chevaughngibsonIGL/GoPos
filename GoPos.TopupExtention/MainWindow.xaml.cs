@@ -14,6 +14,7 @@ using GoPos.Data.Services;
 using GoPos.Networking.Dto;
 using GoPos.Networking.GoApi;
 using GoPos.TopupExtention;
+using GoPos.TopupExtention.POS.TSL;
 using Serilog;
 using USBClassLibrary;
 using PinPad = GoPos.TopupAddon.POS.TSL.PinPad;
@@ -115,12 +116,15 @@ namespace GoPos.TopupAddon
 
             if (match != null)
             {
-                Carrier = match.CarrierName ?? "(-)";
-                IglPID  = match.ProductType  ?? "(-)";
-                Log.Information("Product resolved — SKU: {Sku}, Carrier: {Carrier}, IglPid: {IglPid}",
-                    sku, Carrier, IglPID);
+                Carrier = match.CarrierName  ?? "(-)";
+                IglPID  = match.IGLProductId ?? "(-)";
+                Log.Information("Product resolved — SKU: {Sku}, Carrier: {Carrier}, IglPid: {IglPid}, IsDtu: {IsDtu}",
+                    sku, Carrier, IglPID, match.IsDtu);
                 CarrierTextBox.Text = Carrier;
-                AmountTextBox.Text  = _topUpArgs.amt;
+                // DTU products use the amount the POS passes on the CLI; fixed-amount products use the stored value
+                AmountTextBox.Text  = match.IsDtu
+                    ? _topUpArgs.amt
+                    : match.Amount?.ToString("F2") ?? _topUpArgs.amt;
             }
             else
             {
@@ -223,7 +227,7 @@ namespace GoPos.TopupAddon
             Log.Debug("PIN pad worker started");
             try
             {
-                string phoneNumber = EzTopup.Ecr.Client.API.AppRoutines.GetUsersPhoneNumber();
+                string phoneNumber = AppRoutines.GetUsersPhoneNumber();
                 Log.Debug("Phone number received from PIN pad — length: {Length}", phoneNumber?.Length ?? 0);
 
                 if (string.IsNullOrEmpty(phoneNumber) || phoneNumber.Length < 7)
@@ -237,7 +241,7 @@ namespace GoPos.TopupAddon
 
                 Log.Verbose("Requesting phone confirmation — Phone: {Phone}, Amount: {Amount}",
                     phoneNumber, _topUpArgs.amt);
-                bool isConfirmed = EzTopup.Ecr.Client.API.AppRoutines
+                bool isConfirmed = AppRoutines
                     .GetUserPhoneConfirmation(30, phoneNumber, _topUpArgs.amt);
                 Log.Debug("Phone confirmation result: {Confirmed}", isConfirmed);
 
@@ -410,7 +414,7 @@ namespace GoPos.TopupAddon
 
             USBPinpadConnected = true;
             Log.Information("PIN pad connected — COM port: {ComPort}", USBDeviceProperties.COMPort);
-            EzTopup.Ecr.Client.API.AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
+            AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
         }
 
         private void USBPort_USBDeviceAttached(object sender, USBClass.USBDeviceEventArgs e)
@@ -426,7 +430,7 @@ namespace GoPos.TopupAddon
                         USBPinpadConnected = true;
                         Log.Information("PIN pad reconnected — COM port: {ComPort}",
                             USBDeviceProperties.COMPort);
-                        EzTopup.Ecr.Client.API.AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
+                        AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
                         MessageBox.Show("PinPad Connected.", "PinPad Status",
                             MessageBoxButton.OK, MessageBoxImage.Information);
                     }

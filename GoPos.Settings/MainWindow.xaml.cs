@@ -24,6 +24,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        VersionLabel.Text = v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.0.0";
+
         // Auto-navigate to Networking on first run (no merchant ID configured yet)
         if (IsFirstRun())
         {

@@ -1,25 +1,15 @@
-﻿using EzTopup.Ecr.Client.Objects;
-using PinPad;
-using System;
-using System.Collections.Generic;
-using System.Configuration;
-using System.Diagnostics;
-using System.Drawing;
-using System.Globalization;
+﻿using System.Diagnostics;
 using System.IO;
 using System.IO.Ports;
-using System.Linq;
 using System.Reflection;
-//using System.ServiceModel.Configuration;
-using System.Text;
-using System.Threading;
-using System.Windows.Controls;
-using System.Windows;
-//using System.Windows.Forms;
+using EzTopup.Ecr.Client.API;
+using EzTopup.Ecr.Client.Objects;
 using Serilog;
+//using System.ServiceModel.Configuration;
+//using System.Windows.Forms;
 
 
-namespace EzTopup.Ecr.Client.API
+namespace GoPos.TopupExtention.POS.TSL
 {
     class AppRoutines
     {
