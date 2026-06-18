@@ -72,6 +72,7 @@ public partial class MainWindow : Window
     private void NavProducts_Checked(object sender, RoutedEventArgs e)
     {
         if (ContentArea == null) return;
+        _productView.SetDeveloperMode(_devUnlocked);
         ContentArea.Content = _productView;
     }
 

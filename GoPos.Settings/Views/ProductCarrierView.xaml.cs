@@ -12,6 +12,15 @@ public partial class ProductCarrierView : UserControl
 {
     public ProductCarrierView() => InitializeComponent();
 
+    public void SetDeveloperMode(bool isDeveloper)
+    {
+        var vis = isDeveloper ? Visibility.Visible : Visibility.Collapsed;
+        CarrierAddPanel.Visibility    = vis;
+        CarrierDeletePanel.Visibility = vis;
+        ProductAddPanel.Visibility    = vis;
+        DeleteProductMapBtn.Visibility = vis;
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
         => await LoadAllAsync();
 
