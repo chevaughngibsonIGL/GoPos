@@ -187,7 +187,7 @@ public partial class ProductCarrierView : UserControl
 
         if (string.IsNullOrWhiteSpace(plu) || string.IsNullOrWhiteSpace(iglPid))
         {
-            ShowStatus("PLU Code and IGL PID are required.", isError: true);
+            ShowStatus("PLU Code is required.", isError: true);
             return;
         }
 
@@ -245,7 +245,7 @@ public partial class ProductCarrierView : UserControl
             NewPluCode.Clear();
             NewIglPid.Clear();
             await LoadProductMapAsync();
-            ShowStatus($"Mapping '{plu}' → {carrierName} ({iglPid}) saved.");
+            ShowStatus($"Mapping '{plu}' → {carrierName} saved.");
         }
         catch (Exception ex)
         {

@@ -162,7 +162,7 @@ public partial class NetworkingView : UserControl
             }
 
             // ⑤ Products — replace all
-            // PluCode = ProductName (display label)
+            // PluCode = ProductName from API (the barcode the POS passes as SKU)
             // ProductType = ProductId (IglPid sent in transaction requests)
             if (data.Products?.Count > 0)
             {

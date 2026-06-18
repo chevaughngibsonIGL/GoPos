@@ -8,5 +8,7 @@ public class PluConfigProperties
     public string?  MerchantID  { get; set; }
     public string?  PluCode     { get; set; }
     public decimal? Amount      { get; set; }
-    public string?  ProductType { get; set; }
+    public string?  ProductName { get; set; }
+    public string?  IGLProductId { get; set; }
+    public string?  ProductType  { get; set; }
 }
