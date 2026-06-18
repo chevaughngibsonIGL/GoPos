@@ -67,11 +67,14 @@ public partial class
             var level = SelectedLevel();
             GoLogger.Enable(level);
             AppStorage.Configure(loggerFactory: GoLogger.Factory);
+            App.Config.SetValue("LogEnabled", "true");
+            App.Config.SetValue("LogLevel",   level.ToString());
             ShowStatus($"Logging enabled at {level} level. Writing to Logs folder.");
         }
         else
         {
             GoLogger.Disable();
+            App.Config.SetValue("LogEnabled", "false");
             ShowStatus("Logging disabled.");
         }
     }
@@ -81,6 +84,7 @@ public partial class
         if (LogToggle.IsChecked != true) return;
         var level = SelectedLevel();
         GoLogger.Enable(level);
+        App.Config.SetValue("LogLevel", level.ToString());
         ShowStatus($"Log level changed to {level}.");
     }
 

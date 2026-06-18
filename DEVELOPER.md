@@ -42,9 +42,11 @@ GoPos.TopupExtention.exe CLERKID 50.00 BARCODE           ← legacy positional f
 
 `App.cs → OnStartup()` runs in this order:
 
-1. `GoLogger.Initialize("GoPos.TopupAddon")` — sets up the Serilog pipeline writing to `%COMMONAPPDATA%\GoPos\TopupAddon\Logs\GoPos.TopupAddon-.log`. Also reads the persisted log level so developer-enabled logging survives restarts.
-2. `GoLogger.WatchForChanges()` — starts a `FileSystemWatcher` on the log config file. If an administrator changes the log level in `GoPos.Settings`, the change propagates instantly to this process via the `LevelSwitch`.
+1. `GoLogger.Initialize("GoPos.TopupAddon")` — sets up the Serilog pipeline writing to `%COMMONAPPDATA%\GoPos\TopupAddon\Logs\GoPos.TopupAddon-.log`. Starts at Fatal level (logging off).
+2. `InitializeLoggingFromStorage()` — opens the shared SQLite database and reads `LogEnabled`/`LogLevel` keys (written by GoPos.Settings DeveloperView). If logging is enabled, calls `GoLogger.Enable(level)` before any business logic runs. On startup failure (DB not found) logging stays off silently.
+3. `GoLogger.WatchForChanges()` — starts a `FileSystemWatcher` on the JSON log-config file. If a developer changes the level in GoPos.Settings while TopupExtention is running, the change propagates immediately via `LevelSwitch`. SQLite handles cross-startup persistence; the watcher handles live cross-process sync.
 3. `ConfigureHost()` — builds a `Microsoft.Extensions.Hosting` DI container. Services registered:
+   - `IConfigRepository → ConfigRepository` (GoPos.Data — shared SQLite store, same DB as GoPos.Settings)
    - `GoNetworkingOptions` — reads `Country` and `HttpTimeoutSeconds` from `config.json`; defaults to 120 s
    - `ICredentialManager → CredentialManagerService` (GoPos.Networking — Windows Credential Store wrapper)
    - `IGoHttpClient → GoHttpClient` (GoPos.Networking — RestSharp wrapper)

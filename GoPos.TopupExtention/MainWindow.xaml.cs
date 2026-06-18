@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using GoPos.Data.Services;
 using GoPos.Networking.Dto;
 using GoPos.Networking.GoApi;
 using GoPos.TopupAddon.HelperServices;
@@ -27,6 +28,7 @@ namespace GoPos.TopupAddon
         private string PhoneNumber { get; set; }
         private readonly App.TopUpArgs _topUpArgs;
         private readonly IGoApiService _goApiService;
+        private readonly IConfigRepository _config;
         private readonly POS.TSL.PinPad _pinPad;
 
         private readonly BackgroundWorker _pinPadWorker;
@@ -36,39 +38,47 @@ namespace GoPos.TopupAddon
         private USBClass.DeviceProperties USBDeviceProperties;
         private volatile bool USBPinpadConnected = false;
 
-        public MainWindow(App.TopUpArgs topUpArgs, IGoApiService goApiService)
+        public MainWindow(App.TopUpArgs topUpArgs, IGoApiService goApiService, IConfigRepository config)
         {
-            _topUpArgs = topUpArgs;
+            Log.Debug("MainWindow initializing — UID: {Uid}, Amount: {Amount}, SKU: {Sku}",
+                topUpArgs.uid, topUpArgs.amt, topUpArgs.sku);
+
+            _topUpArgs    = topUpArgs;
             _goApiService = goApiService;
+            _config       = config;
 
             InitializeComponent();
             PopulateFieldsFromCliInput();
             AddLogoImage();
+
             _pinPad = POS.TSL.PinPad.GetInstance();
-            
-            //If Pin Pad is not connected during initialization, the system would keep prompting user to connect Pin Pad until it's connected or user cancels the operation which would exit the application.
+            Log.Debug("PIN pad singleton acquired — device present: {Present}", _pinPad.SerialDevice != null);
+
             if (_pinPad.SerialDevice == null)
             {
-                
-                MessageBox.Show($"Pin pad not connected, please connect and retry", "Device Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                Log.Error("PIN pad serial device is null on MainWindow init — shutting down");
+                MessageBox.Show($"Pin pad not connected, please connect and retry",
+                    "Device Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 Application.Current.Shutdown();
                 return;
-
             }
 
             _pinPadWorker = new BackgroundWorker();
-            _pinPadWorker.DoWork += PinPadWorker_DoWork;
-            _pinPadWorker.RunWorkerCompleted += PinPadWorker_RunWorkerCompleted;
+            _pinPadWorker.DoWork             += PinPadWorker_DoWork;
+            _pinPadWorker.RunWorkerCompleted  += PinPadWorker_RunWorkerCompleted;
 
             _topUpWorker = new BackgroundWorker();
-            _topUpWorker.DoWork += TopUpWorker_DoWork;
-            _topUpWorker.RunWorkerCompleted += TopUpWorker_RunWorkerCompleted;
+            _topUpWorker.DoWork             += TopUpWorker_DoWork;
+            _topUpWorker.RunWorkerCompleted  += TopUpWorker_RunWorkerCompleted;
 
+            Log.Debug("BackgroundWorkers initialized — initializing USB detection");
             InitializeUsbDetection();
+            Log.Information("MainWindow initialized");
         }
 
         protected override void OnSourceInitialized(EventArgs e)
         {
+            Log.Debug("OnSourceInitialized — registering for WM_DEVICECHANGE");
             base.OnSourceInitialized(e);
             var windowInteropHelper = new WindowInteropHelper(this);
             var handle = windowInteropHelper.Handle;
@@ -80,35 +90,46 @@ namespace GoPos.TopupAddon
 
         private void InitializeUsbDetection()
         {
+            Log.Verbose("Setting up USBClass event handlers");
             USBPort = new USBClass();
             USBDeviceProperties = new USBClass.DeviceProperties();
             USBPort.USBDeviceAttached += USBPort_USBDeviceAttached;
-            USBPort.USBDeviceRemoved += USBPort_USBDeviceRemoved;
+            USBPort.USBDeviceRemoved  += USBPort_USBDeviceRemoved;
             CheckPinPadConnection();
         }
 
         private void PopulateFieldsFromCliInput()
         {
             string sku = _topUpArgs.sku;
-            if (string.IsNullOrEmpty(sku)) return;
+            Log.Debug("Populating fields from CLI — SKU: {Sku}", sku);
+
+            if (string.IsNullOrEmpty(sku))
+            {
+                Log.Warning("SKU is empty — cannot populate product fields");
+                return;
+            }
 
             var builder = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
                 .AddJsonFile("config.json", optional: true);
 
             var configuration = builder.Build();
-            var productEntry = configuration.GetSection($"ProductMap:{sku}").Get<ProductEntry>();
+            var productEntry  = configuration.GetSection($"ProductMap:{sku}").Get<ProductEntry>();
 
             if (productEntry != null)
             {
                 Carrier = productEntry.CarrierName ?? "(-)";
-                IglPID = productEntry.IglPid ?? "(-)";
+                IglPID  = productEntry.IglPid      ?? "(-)";
+                Log.Information("Product resolved — SKU: {Sku}, Carrier: {Carrier}, IglPid: {IglPid}",
+                    sku, Carrier, IglPID);
                 CarrierTextBox.Text = Carrier;
-                AmountTextBox.Text = _topUpArgs.amt;
+                AmountTextBox.Text  = _topUpArgs.amt;
             }
             else
             {
-                MessageBox.Show($"SKU {sku} not found in configuration.", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Log.Warning("SKU {Sku} not found in ProductMap — shutting down", sku);
+                MessageBox.Show($"SKU {sku} not found in configuration.",
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Application.Current.Shutdown();
             }
         }
@@ -122,62 +143,116 @@ namespace GoPos.TopupAddon
 
         private void EnterPhoneButton_Click(object sender, RoutedEventArgs e)
         {
+            Log.Information("Phone entry requested — launching PIN pad worker");
             ShowModal("Awaiting Phone Number Input...");
             TopUpButton.Visibility = Visibility.Collapsed;
             if (!_pinPadWorker.IsBusy)
             {
                 _pinPadWorker.RunWorkerAsync();
             }
+            else
+            {
+                Log.Warning("PIN pad worker already busy — ignoring request");
+            }
         }
 
         private void TopUpButton_Click(object sender, RoutedEventArgs e)
         {
             var phoneNumber = PhoneTextBox.Text;
+
             if (string.IsNullOrWhiteSpace(phoneNumber))
             {
-                MessageBox.Show("Phone number is empty!", "Validation Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Log.Warning("Top-up attempted with empty phone number");
+                MessageBox.Show("Phone number is empty!", "Validation Error",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+
+            // Enforce configured min/max amount limits
+            if (decimal.TryParse(_topUpArgs.amt, out var amount))
+            {
+                var minStr = _config.GetValue("MinAmount");
+                var maxStr = _config.GetValue("MaxAmount");
+
+                if (decimal.TryParse(minStr, out var min) && amount < min)
+                {
+                    Log.Warning("Amount {Amount} is below configured minimum {Min}", amount, min);
+                    MessageBox.Show($"Amount ${amount:F2} is below the minimum of ${min:F2}.",
+                        "Amount Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (decimal.TryParse(maxStr, out var max) && amount > max)
+                {
+                    Log.Warning("Amount {Amount} exceeds configured maximum {Max}", amount, max);
+                    MessageBox.Show($"Amount ${amount:F2} exceeds the maximum of ${max:F2}.",
+                        "Amount Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                Log.Debug("Amount {Amount} validated — min: {Min}, max: {Max}",
+                    amount, minStr ?? "none", maxStr ?? "none");
+            }
+            else
+            {
+                Log.Warning("Could not parse amount '{Amount}' for min/max validation", _topUpArgs.amt);
+            }
+
+            // Mask phone number in non-verbose logs to avoid PII in log files
+            Log.Information("Top-up initiated — Phone: {Phone}, Amount: {Amount}, SKU: {Sku}",
+                new string('*', phoneNumber.Length), _topUpArgs.amt, _topUpArgs.sku);
+            Log.Verbose("Top-up full details — Phone: {Phone}, UID: {Uid}, ProductId: {ProductId}",
+                phoneNumber, _topUpArgs.uid, IglPID);
 
             ShowModal("Processing Transaction...");
             if (!_topUpWorker.IsBusy)
             {
                 var smsTopupRequest = new SMSTopupRequest
                 {
-                    ProductId = IglPID,
-                    UserId = _topUpArgs.uid,
+                    ProductId     = IglPID,
+                    UserId        = _topUpArgs.uid,
                     AccountNumber = phoneNumber,
-                    Amount = _topUpArgs.amt,
+                    Amount        = _topUpArgs.amt,
                 };
                 _topUpWorker.RunWorkerAsync(smsTopupRequest);
+            }
+            else
+            {
+                Log.Warning("Top-up worker already busy — ignoring request");
             }
         }
 
         private void PinPadWorker_DoWork(object sender, DoWorkEventArgs e)
         {
+            Log.Debug("PIN pad worker started");
             try
             {
                 string phoneNumber = EzTopup.Ecr.Client.API.AppRoutines.GetUsersPhoneNumber();
+                Log.Debug("Phone number received from PIN pad — length: {Length}", phoneNumber?.Length ?? 0);
+
                 if (string.IsNullOrEmpty(phoneNumber) || phoneNumber.Length < 7)
                 {
-                    e.Result = new PinPadResult { Success = false, Message = "Invalid phone number received from PIN pad." };
+                    Log.Warning("Invalid phone number from PIN pad — '{Phone}' (length {Len})",
+                        string.IsNullOrEmpty(phoneNumber) ? "<empty>" : "***", phoneNumber?.Length ?? 0);
+                    e.Result = new PinPadResult { Success = false,
+                        Message = "Invalid phone number received from PIN pad." };
                     return;
                 }
 
-                bool isConfirmed = EzTopup.Ecr.Client.API.AppRoutines.GetUserPhoneConfirmation(30, phoneNumber, _topUpArgs.amt);
-                if (isConfirmed)
-                {
-                    e.Result = new PinPadResult { Success = true, PhoneNumber = phoneNumber };
-                }
-                else
-                {
-                    e.Result = new PinPadResult { Success = false, Message = "Phone number not confirmed by user." };
-                }
+                Log.Verbose("Requesting phone confirmation — Phone: {Phone}, Amount: {Amount}",
+                    phoneNumber, _topUpArgs.amt);
+                bool isConfirmed = EzTopup.Ecr.Client.API.AppRoutines
+                    .GetUserPhoneConfirmation(30, phoneNumber, _topUpArgs.amt);
+                Log.Debug("Phone confirmation result: {Confirmed}", isConfirmed);
+
+                e.Result = isConfirmed
+                    ? new PinPadResult { Success = true, PhoneNumber = phoneNumber }
+                    : new PinPadResult { Success = false,
+                        Message = "Phone number not confirmed by user." };
             }
             catch (System.Exception ex)
             {
-                Log.Error(ex, "An error occurred in the PIN pad worker thread.");
-                e.Result = new PinPadResult { Success = false, Message = "A communication error occurred with the PIN pad." };
+                Log.Error(ex, "PIN pad worker encountered an error");
+                e.Result = new PinPadResult { Success = false,
+                    Message = "A communication error occurred with the PIN pad." };
             }
         }
 
@@ -186,31 +261,46 @@ namespace GoPos.TopupAddon
             HideModal();
             if (e.Result is PinPadResult result)
             {
+                Log.Information("PIN pad worker completed — Success: {Success}", result.Success);
                 if (result.Success)
                 {
-                    PhoneTextBox.Text = PhoneNumber = result.PhoneNumber;
+                    PhoneTextBox.Text      = PhoneNumber = result.PhoneNumber;
                     PhoneTextBox.IsReadOnly = true;
-                    TopUpButton.Visibility = Visibility.Visible;
+                    TopUpButton.Visibility  = Visibility.Visible;
+                    Log.Debug("Phone number accepted and top-up button revealed");
                 }
                 else
                 {
-                    MessageBox.Show(result.Message, "PIN Pad Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Log.Warning("PIN pad rejected — {Message}", result.Message);
+                    MessageBox.Show(result.Message, "PIN Pad Error",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
                     PhoneTextBox.Text = PhoneNumber = "";
                 }
+            }
+            else
+            {
+                Log.Error("PIN pad worker returned unexpected result type: {Type}",
+                    e.Result?.GetType().Name ?? "null");
             }
         }
 
         private void TopUpWorker_DoWork(object sender, DoWorkEventArgs e)
         {
+            Log.Debug("Top-up worker started");
             try
             {
                 var request = (SMSTopupRequest)e.Argument;
+                Log.Verbose("Sending top-up request — ProductId: {ProductId}, Amount: {Amount}",
+                    request.ProductId, request.Amount);
+
                 var result = _goApiService.SendTopUp(request).GetAwaiter().GetResult();
+                Log.Debug("SendTopUp completed — Success: {Success}, Code: {Code}",
+                    result.Success, result.Data?.ResponseCode);
                 e.Result = result;
             }
             catch (System.Exception ex)
             {
-                Log.Error(ex, "An error occurred in the top-up worker thread.");
+                Log.Error(ex, "Top-up worker encountered an error");
                 e.Result = null;
             }
         }
@@ -218,23 +308,29 @@ namespace GoPos.TopupAddon
         private void TopUpWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
             HideModal();
-            if (e.Result is ApiResult<VoucherTopDto> result && result.Success && result.Data?.ResponseCode == "00")
+            if (e.Result is ApiResult<VoucherTopDto> result && result.Success
+                && result.Data?.ResponseCode == "00")
             {
+                Log.Information("Top-up successful — TransactionId: {TxId}, Carrier: {Carrier}, Amount: {Amount}",
+                    result.Data.TransactionId, Carrier, _topUpArgs.amt);
                 string details = $"Trans ID: {result.Data.TransactionId}\nCarrier: {Carrier}\nAmount: ${_topUpArgs.amt}";
                 ShowResultModal(true, "Top-up Successful!", details);
             }
             else
             {
                 var errorResult = e.Result as ApiResult<VoucherTopDto>;
-                string error = errorResult?.Data?.ResponseMessage ?? errorResult?.Error ?? "An unknown error occurred during the transaction.";
+                string error = errorResult?.Data?.ResponseMessage
+                    ?? errorResult?.Error
+                    ?? "An unknown error occurred during the transaction.";
                 string code  = errorResult?.Data?.ResponseCode ?? "N/A";
+                Log.Warning("Top-up failed — Code: {Code}, Message: {Message}", code, error);
                 ShowResultModal(false, "Transaction Failed", $"{error} (Code: {code})");
             }
         }
 
         private void ShowResultModal(bool isSuccess, string title, string message)
         {
-            ResultTitleTb.Text = title;
+            ResultTitleTb.Text   = title;
             ResultMessageTb.Text = message;
             ResultIconCircle.Fill = isSuccess
                 ? new SolidColorBrush(Color.FromRgb(40, 167, 69))
@@ -245,7 +341,11 @@ namespace GoPos.TopupAddon
         private void CloseResultModal_Click(object sender, RoutedEventArgs e)
         {
             ResultModalOverlay.Visibility = Visibility.Collapsed;
-            if (ResultTitleTb.Text.Contains("Successful")) Application.Current.Shutdown();
+            if (ResultTitleTb.Text.Contains("Successful"))
+            {
+                Log.Information("Transaction acknowledged — shutting down");
+                Application.Current.Shutdown();
+            }
         }
 
         private void PhoneTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
@@ -255,8 +355,8 @@ namespace GoPos.TopupAddon
 
         private void ShowModal(string message = "Awaiting Input...")
         {
-            PhoneNumberModalOverlayTb.Text = message;
-            PhoneNumberModalOverlay.Visibility = Visibility.Visible;
+            PhoneNumberModalOverlayTb.Text       = message;
+            PhoneNumberModalOverlay.Visibility   = Visibility.Visible;
             var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(300));
             PhoneNumberModalOverlay.BeginAnimation(OpacityProperty, fadeIn);
         }
@@ -289,63 +389,83 @@ namespace GoPos.TopupAddon
 
         private void CheckPinPadConnection()
         {
-            while (!USBClass.GetUSBDevice(_pinPad.SerialDevice.VendorID, _pinPad.SerialDevice.ProductID, ref USBDeviceProperties, true, null))
+            Log.Debug("Checking PIN pad connection — VID: {Vid}, PID: {Pid}",
+                _pinPad.SerialDevice.VendorID, _pinPad.SerialDevice.ProductID);
+
+            while (!USBClass.GetUSBDevice(_pinPad.SerialDevice.VendorID,
+                       _pinPad.SerialDevice.ProductID, ref USBDeviceProperties, true, null))
             {
                 USBPinpadConnected = false;
-                Log.Debug("Initialization... CheckPinPadConnection: PinPad not found!");
-                MessageBoxResult result = MessageBox.Show("PinPad not found, please connect PinPad and try again.", "PinPad State", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+                Log.Warning("PIN pad not found during connection check — prompting user");
+                MessageBoxResult result = MessageBox.Show(
+                    "PinPad not found, please connect PinPad and try again.",
+                    "PinPad State", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
                 if (result == MessageBoxResult.Cancel)
                 {
+                    Log.Information("User cancelled PIN pad connection — shutting down");
                     Application.Current.Shutdown();
                     return;
                 }
             }
 
             USBPinpadConnected = true;
+            Log.Information("PIN pad connected — COM port: {ComPort}", USBDeviceProperties.COMPort);
             EzTopup.Ecr.Client.API.AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
-            Log.Debug("Initialization... CheckPinPadConnection: PinPad is connected!");
         }
 
         private void USBPort_USBDeviceAttached(object sender, USBClass.USBDeviceEventArgs e)
         {
+            Log.Debug("USB device attached event");
             if (!USBPinpadConnected)
             {
                 try
                 {
-                    if (USBClass.GetUSBDevice(_pinPad.SerialDevice.VendorID, _pinPad.SerialDevice.ProductID, ref USBDeviceProperties, true, null))
+                    if (USBClass.GetUSBDevice(_pinPad.SerialDevice.VendorID,
+                            _pinPad.SerialDevice.ProductID, ref USBDeviceProperties, true, null))
                     {
                         USBPinpadConnected = true;
-                        Log.Debug($"PinPad now connected; COM Port: {USBDeviceProperties.COMPort}");
+                        Log.Information("PIN pad reconnected — COM port: {ComPort}",
+                            USBDeviceProperties.COMPort);
                         EzTopup.Ecr.Client.API.AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
-                        MessageBox.Show("PinPad Connected.", "PinPad Status", MessageBoxButton.OK, MessageBoxImage.Information);
+                        MessageBox.Show("PinPad Connected.", "PinPad Status",
+                            MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        Log.Debug("USB attach event but target PIN pad not matched");
                     }
                 }
                 catch (System.Exception ex)
                 {
-                    Log.Error(ex, "Error during USB device attachment.");
-                    MessageBox.Show("Unable to connect PinPad!", "PinPad Exception", MessageBoxButton.OK, MessageBoxImage.Error);
+                    Log.Error(ex, "Error processing USB device attachment");
+                    MessageBox.Show("Unable to connect PinPad!", "PinPad Exception",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
 
         private void USBPort_USBDeviceRemoved(object sender, USBClass.USBDeviceEventArgs e)
         {
+            Log.Debug("USB device removed event");
             try
             {
                 if (USBPinpadConnected)
                 {
-                    if (!USBClass.GetUSBDevice(_pinPad.SerialDevice.VendorID, _pinPad.SerialDevice.ProductID, ref USBDeviceProperties, true, null))
+                    if (!USBClass.GetUSBDevice(_pinPad.SerialDevice.VendorID,
+                            _pinPad.SerialDevice.ProductID, ref USBDeviceProperties, true, null))
                     {
                         USBPinpadConnected = false;
-                        Log.Debug("PinPad is disconnected!");
-                        MessageBox.Show("PinPad is disconnected, please re-connect PinPad!", "PinPad State", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        Log.Warning("PIN pad disconnected");
+                        MessageBox.Show("PinPad is disconnected, please re-connect PinPad!",
+                            "PinPad State", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
             }
             catch (System.Exception ex)
             {
-                Log.Error(ex, "Error during USB device removal.");
-                MessageBox.Show("Unknown Error, PinPad Disconnected Event!", "PinPad Exception", MessageBoxButton.OK, MessageBoxImage.Error);
+                Log.Error(ex, "Error processing USB device removal");
+                MessageBox.Show("Unknown Error, PinPad Disconnected Event!", "PinPad Exception",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -358,8 +478,8 @@ namespace GoPos.TopupAddon
 
     public class PinPadResult
     {
-        public bool Success { get; set; }
+        public bool   Success     { get; set; }
         public string PhoneNumber { get; set; }
-        public string Message { get; set; }
+        public string Message     { get; set; }
     }
 }

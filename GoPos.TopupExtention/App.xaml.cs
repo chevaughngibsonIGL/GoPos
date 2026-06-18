@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Ports;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
+using GoPos.Data;
+using GoPos.Data.Services;
 using GoPos.Networking;
 using GoPos.Networking.CredentialManager;
 using GoPos.Networking.Dto;
@@ -20,6 +21,7 @@ using Microsoft.Extensions.Hosting;
 using PinPad;
 using GoPos.Logger;
 using Serilog;
+using Serilog.Events;
 using Newtonsoft.Json.Linq;
 
 namespace GoPos.TopupAddon
@@ -34,9 +36,34 @@ namespace GoPos.TopupAddon
         public App()
         {
             GoLogger.Initialize("GoPos.TopupAddon");
+            InitializeLoggingFromStorage();
             GoLogger.WatchForChanges();
             ConfigureHost();
             SetupGlobalExceptionCatchers();
+        }
+
+        // Reads the persisted log level from the shared SQLite database (written by GoPos.Settings)
+        // and applies it so logging is active from the very first line of business logic.
+        private static void InitializeLoggingFromStorage()
+        {
+            try
+            {
+                AppStorage.Configure();
+                var factory = new DbConnectionFactory(AppStorage.Instance.DbPath);
+                var config  = new ConfigRepository(factory);
+
+                var enabledStr = config.GetValue("LogEnabled");
+                if (bool.TryParse(enabledStr, out var enabled) && enabled)
+                {
+                    var levelStr = config.GetValue("LogLevel") ?? "Debug";
+                    if (Enum.TryParse<LogEventLevel>(levelStr, out var level))
+                        GoLogger.Enable(level);
+                }
+            }
+            catch
+            {
+                // Storage not available — stay at default Fatal level (logging off)
+            }
         }
 
         protected override async void OnStartup(StartupEventArgs e)
@@ -45,7 +72,6 @@ namespace GoPos.TopupAddon
 
             try
             {
-
                 if (e.Args.Length > 0)
                 {
                     string rawArgs = string.Join(" ", e.Args);
@@ -53,7 +79,7 @@ namespace GoPos.TopupAddon
                 }
                 else
                 {
-                    Log.Information("Application started with no arguments.");
+                    Log.Warning("Application started with no arguments — expected UID AMT SKU");
                     MessageBox.Show(
                         "No Parameters Provided Expecting UID AMT SKU",
                         "Device not found",
@@ -64,24 +90,25 @@ namespace GoPos.TopupAddon
                 }
 
                 await Host.StartAsync();
+                Log.Debug("Host started");
 
                 var topUpArgs = Host.Services.GetRequiredService<TopUpArgs>();
                 PopulateArgs(e.Args, topUpArgs);
 
                 if (!await AuthenticateDevice())
                 {
+                    Log.Warning("Authentication failed — shutting down");
                     ShutdownApplication();
                     return;
                 }
-                else
-                {
-                    var mainWindow = Host.Services.GetRequiredService<MainWindow>();
-                    mainWindow.Show();
-                }
+
+                Log.Information("Startup complete — showing main window");
+                var mainWindow = Host.Services.GetRequiredService<MainWindow>();
+                mainWindow.Show();
             }
             catch (DeviceNotFoundException ex)
             {
-                Log.Fatal(ex, "Application failed connect to pinpad");
+                Log.Fatal(ex, "Application failed to connect to PIN pad");
                 MessageBox.Show(
                     "Failed connect to pinpad",
                     "Device not found",
@@ -107,6 +134,8 @@ namespace GoPos.TopupAddon
 
         protected override void OnExit(ExitEventArgs e)
         {
+            Log.Information("Application exiting");
+            GoLogger.Flush();
             ShutdownApplication();
             base.OnExit(e);
         }
@@ -147,17 +176,24 @@ namespace GoPos.TopupAddon
                         return pinPadManager.SerialDevice;
                     });
 
+                    // Shared SQLite config store — same DB that GoPos.Settings writes to
+                    services.AddSingleton<IConfigRepository>(sp =>
+                    {
+                        var dbFactory = new DbConnectionFactory(AppStorage.Instance.DbPath);
+                        return new ConfigRepository(dbFactory);
+                    });
+
                     services.AddSingleton<GoNetworkingOptions>(sp =>
                     {
-                        var config = new ConfigurationBuilder()
+                        var cfg = new ConfigurationBuilder()
                             .SetBasePath(Directory.GetCurrentDirectory())
                             .AddJsonFile("config.json", optional: true)
                             .Build();
-                        var timeoutSec = int.TryParse(config["HttpTimeoutSeconds"], out var t) && t >= 10
+                        var timeoutSec = int.TryParse(cfg["HttpTimeoutSeconds"], out var t) && t >= 10
                             ? t : 120;
                         return new GoNetworkingOptions
                         {
-                            Country     = config["Country"] ?? "Trinidad",
+                            Country     = cfg["Country"] ?? "Trinidad",
                             HttpTimeout = TimeSpan.FromSeconds(timeoutSec)
                         };
                     });
@@ -167,6 +203,8 @@ namespace GoPos.TopupAddon
                     services.AddSingleton<TopUpArgs>();
                 })
                 .Build();
+
+            Log.Debug("DI host configured");
         }
 
         private void SetupGlobalExceptionCatchers()
@@ -177,8 +215,8 @@ namespace GoPos.TopupAddon
 
                 if (e.Exception is DeviceNotFoundException dnfe)
                 {
+                    Log.Error(dnfe, "Unhandled DeviceNotFoundException on dispatcher");
                     DeviceNotFoundExceptionGlobalExceptionHandler.Handle(dnfe);
-                    Log.Error(e.Exception, "Pinpad not connected");
                     MessageBox.Show(
                         "Pinpad not found",
                         "Fatal Error",
@@ -188,8 +226,8 @@ namespace GoPos.TopupAddon
                 }
                 else
                 {
+                    Log.Fatal(e.Exception, "Unhandled exception on dispatcher");
                     GlobalExceptionHandler.Handle(e.Exception);
-                    Log.Error(e.Exception, "Unhandled exception caught in dispatcher");
                     MessageBox.Show(
                         e.Exception.Message,
                         "Fatal Error",
@@ -216,6 +254,7 @@ namespace GoPos.TopupAddon
                 }
             }
         }
+
         private static string CleanArgs(string arg)
         {
             const string pattern = "[;,\t\n%^@!`'~&*\\(\\)+=\\{\\}\\[\\]#$?/<>| ]";
@@ -227,31 +266,28 @@ namespace GoPos.TopupAddon
         {
             if (args.Length < 2) return;
 
-            // find the --sale flag then work with args after it
             int startIndex = 0;
             if (args[0].Trim().ToLower().Equals("--sale"))
                 startIndex = 1;
 
             try
             {
-                // attempt json parse on first real arg
                 JObject json = JObject.Parse(args[startIndex]);
 
                 if (json["uid"] != null) target.uid = (string)json["uid"];
                 if (json["amt"] != null) target.amt = (string)json["amt"];
                 if (json["sku"] != null) target.sku = (string)json["sku"];
 
-                Log.Information("Parsed JSON Arguments - UID: {uid}, AMT: {amt}, SKU: {sku}",
+                Log.Information("Parsed JSON arguments — UID: {Uid}, Amount: {Amount}, SKU: {Sku}",
                     target.uid, target.amt, target.sku);
             }
             catch (System.Exception)
             {
-                // fallback to positional args after --sale
                 if (args.Length > startIndex)     target.uid = CleanArgs(args[startIndex]);
                 if (args.Length > startIndex + 1) target.amt = CleanArgs(args[startIndex + 1]);
                 if (args.Length > startIndex + 2) target.sku = CleanArgs(args[startIndex + 2]);
 
-                Log.Information("Parsed Legacy Arguments - UID: {uid}, AMT: {amt}, SKU: {sku}",
+                Log.Information("Parsed positional arguments — UID: {Uid}, Amount: {Amount}, SKU: {Sku}",
                     target.uid, target.amt, target.sku);
             }
         }
@@ -265,14 +301,17 @@ namespace GoPos.TopupAddon
                 var apiService        = Host.Services.GetRequiredService<IGoApiService>();
                 var credentialManager = Host.Services.GetRequiredService<ICredentialManager>();
 
-                Log.Debug("Retrieving JWT content");
                 var claims = credentialManager.GetClaims();
+                Log.Debug("JWT claims present: {HasClaims}, Expiration: {Expiration}",
+                    claims != null, claims?.Expiration?.ToString("o") ?? "n/a");
 
                 if (claims == null || claims.Expiration <= DateTime.UtcNow)
                 {
-                    Log.Information("JWT is missing or expired. Proceeding with device registration.");
+                    Log.Information("JWT missing or expired — registering device");
 
                     var result = await apiService.AuthorizeDevice();
+                    Log.Debug("AuthorizeDevice result — Success: {Success}, Status: {Status}, Error: {Error}",
+                        result.Success, result.Data?.Status, result.Error);
 
                     if (result.Success && result.Data is { Status: RegistrationRequestStatus.Authorized })
                     {
@@ -281,7 +320,7 @@ namespace GoPos.TopupAddon
                     }
                     else if (result.Data?.Status == RegistrationRequestStatus.Awaiting)
                     {
-                        Log.Warning("Device authorization pending. Status: {Status}", result.Data.Status);
+                        Log.Warning("Device authorization pending — status: {Status}", result.Data.Status);
                         MessageBox.Show(
                             "Awaiting Authorization, Please Contact Support",
                             "Device Unauthorized",
@@ -291,8 +330,8 @@ namespace GoPos.TopupAddon
                     }
                     else
                     {
-                        var error = result.Error ?? result.Data?.Status.ToString() ?? "Unknown";
-                        Log.Warning("Device authorization failed. Error: {Error}", error);
+                        var error = result.Error ?? result.Data?.Status ?? "Unknown";
+                        Log.Warning("Device authorization failed — error: {Error}", error);
                         MessageBox.Show(
                             "This Device is not Authorized to transact",
                             "Device Unauthorized",
@@ -303,15 +342,13 @@ namespace GoPos.TopupAddon
 
                     return false;
                 }
-                else
-                {
-                    Log.Debug("Device Authenticated");
-                    return true;
-                }
+
+                Log.Debug("JWT valid — device authenticated");
+                return true;
             }
             catch (System.Exception ex)
             {
-                Log.Error(ex, "Exception occurred during device authentication");
+                Log.Error(ex, "Exception during device authentication");
                 MessageBox.Show(
                     $"Device authentication failed: {ex.Message}",
                     "Authentication Error",
@@ -322,36 +359,37 @@ namespace GoPos.TopupAddon
             }
         }
 
-
         private void EnsureConfigExists()
         {
             string configPath = Path.Combine(Directory.GetCurrentDirectory(), "config.json");
 
             if (!File.Exists(configPath))
             {
+                Log.Warning("config.json not found — writing defaults");
                 var defaultConfig = new Dictionary<string, object>
                 {
-                    ["CastleNo"] = @"USB\VID_0CA6&PID_A050",
+                    ["CastleNo"]   = @"USB\VID_0CA6&PID_A050",
                     ["VerifoneNo"] = @"USB\VID_193A&PID_1000",
-                    ["Country"] = "Trinidad",
+                    ["Country"]    = "Trinidad",
                     ["ProductMap"] = new Dictionary<string, object>
                     {
                         ["0000000009200"] = new Dictionary<string, string>
                         {
                             ["CarrierName"] = "BMobile",
-                            ["IglPid"] = "1225"
+                            ["IglPid"]      = "1225"
                         },
                         ["0000000009232"] = new Dictionary<string, string>
                         {
                             ["CarrierName"] = "Digicel",
-                            ["IglPid"] = "1223"
+                            ["IglPid"]      = "1223"
                         }
                     }
                 };
 
-                string json =
-                    JsonSerializer.Serialize(defaultConfig, new JsonSerializerOptions { WriteIndented = true });
+                string json = JsonSerializer.Serialize(defaultConfig,
+                    new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(configPath, json);
+                Log.Information("Default config.json written to {Path}", configPath);
             }
         }
 
