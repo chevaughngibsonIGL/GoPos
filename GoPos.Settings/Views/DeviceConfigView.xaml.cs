@@ -2,6 +2,7 @@ namespace GoPos.Settings.Views;
 
 using System;
 using System.Collections.Generic;
+using System.IO.Ports;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -35,8 +36,9 @@ public partial class DeviceConfigView : UserControl
 
     private async Task LoadPinPadAsync()
     {
-        var (devices, selected) = await Task.Run(() =>
-            (PinPadStore.GetDevices(), PinPadStore.GetSelected()));
+        var (devices, selected, savedPort) = await Task.Run(() =>
+            (PinPadStore.GetDevices(), PinPadStore.GetSelected(),
+             App.Config.GetValue("PinPadComPort") ?? "Auto"));
 
         _pinPadDevices = devices;
         PinPadSelector.ItemsSource  = devices.Select(d => d.Name).ToList();
@@ -44,6 +46,13 @@ public partial class DeviceConfigView : UserControl
 
         var device = devices.FirstOrDefault(d => d.Name == selected);
         PinPadVidPidText.Text = device?.VidPid ?? string.Empty;
+
+        var ports = SerialPort.GetPortNames().OrderBy(p => p).ToList();
+        PinPadComPortSelector.Items.Clear();
+        PinPadComPortSelector.Items.Add("Auto");
+        foreach (var port in ports)
+            PinPadComPortSelector.Items.Add(port);
+        PinPadComPortSelector.SelectedItem = ports.Contains(savedPort) ? savedPort : "Auto";
     }
 
     private void PinPadSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -62,8 +71,27 @@ public partial class DeviceConfigView : UserControl
             return;
         }
 
-        await Task.Run(() => PinPadStore.SaveSelected(name));
-        ShowStatus("PIN pad device saved.");
+        if (!int.TryParse(PinPadTimeout.Text, out int timeout))
+        {
+            ShowStatus("PIN Pad Timeout must be a number.", isError: true);
+            return;
+        }
+
+        var comPort = PinPadComPortSelector.SelectedItem as string ?? "Auto";
+
+        await Task.Run(() =>
+        {
+            PinPadStore.SaveSelected(name);
+
+            var s = new StoreConfig();
+            s.LoadSettings();
+            s.PinPadTimeOut = timeout;
+            s.SaveSettings();
+
+            App.Config.SetValue("PinPadComPort", comPort);
+        });
+
+        ShowStatus("PIN pad settings saved.");
     }
 
     private async Task LoadMerchantAsync()
@@ -121,12 +149,6 @@ public partial class DeviceConfigView : UserControl
     {
         try
         {
-            if (!int.TryParse(PinPadTimeout.Text, out int timeout))
-            {
-                ShowStatus("PIN Pad Timeout must be a number.", isError: true);
-                return;
-            }
-
             var minAmt = MinAmount.Text.Trim();
             var maxAmt = MaxAmount.Text.Trim();
             if (!decimal.TryParse(minAmt, out _) || !decimal.TryParse(maxAmt, out _))
@@ -142,14 +164,13 @@ public partial class DeviceConfigView : UserControl
 
             await Task.Run(() =>
             {
-                // Load first to preserve ApiKey (it's encrypted; don't overwrite with blank)
+                // Load first to preserve ApiKey and PinPadTimeOut (managed in PIN Pad Settings)
                 var s = new StoreConfig();
                 s.LoadSettings();
 
                 s.BranchID            = branchId;
                 s.BranchName          = branchName;
                 s.LaneNo              = lane;
-                s.PinPadTimeOut       = timeout;
                 s.PinPadConfirmPrompt = confirm;
 
                 s.SaveSettings();

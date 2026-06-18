@@ -144,11 +144,7 @@
                                           VerticalContentAlignment="Center"/>
                             </StackPanel>
 
-                            <StackPanel Grid.Row="2" Grid.Column="2">
-                                <TextBlock Text="PIN Pad Timeout (seconds)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="PinPadTimeout" Style="{StaticResource FieldInput}"
-                                         Text="120"/>
-                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="2"/>
 
                             <StackPanel Grid.Row="4" Grid.Column="0" VerticalAlignment="Center">
                                 <CheckBox x:Name="PinPadConfirmPrompt"
@@ -190,8 +186,13 @@
                                 <ColumnDefinition Width="16"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                            <StackPanel Grid.Column="0">
+                            <StackPanel Grid.Row="0" Grid.Column="0">
                                 <TextBlock Text="Device Type" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox x:Name="PinPadSelector"
                                           Height="38" Padding="10,8" FontSize="14"
@@ -202,7 +203,7 @@
                                           SelectionChanged="PinPadSelector_SelectionChanged"/>
                             </StackPanel>
 
-                            <StackPanel Grid.Column="2">
+                            <StackPanel Grid.Row="0" Grid.Column="2">
                                 <TextBlock Text="USB Identifier (VID/PID)" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="PinPadVidPidText"
                                          Style="{StaticResource FieldInput}"
@@ -211,10 +212,27 @@
                                          Foreground="{StaticResource TextMuted}"
                                          ToolTip="Auto-populated from selected device — manage devices in Developer Mode"/>
                             </StackPanel>
+
+                            <StackPanel Grid.Row="2" Grid.Column="0">
+                                <TextBlock Text="PIN Pad Timeout (seconds)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="PinPadTimeout" Style="{StaticResource FieldInput}"
+                                         Text="120"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2" Grid.Column="2">
+                                <TextBlock Text="COM Port Override" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="PinPadComPortSelector"
+                                          Height="38" Padding="10,8" FontSize="14"
+                                          Background="White"
+                                          BorderBrush="{StaticResource BorderBrush}"
+                                          BorderThickness="1"
+                                          VerticalContentAlignment="Center"
+                                          ToolTip="Force the PIN pad to use a specific COM port. Select Auto to let the app detect it automatically."/>
+                            </StackPanel>
                         </Grid>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                            <Button Content="Save PIN Pad Selection" Style="{StaticResource BtnPrimary}"
+                            <Button Content="Save PIN Pad Settings" Style="{StaticResource BtnPrimary}"
                                     Click="SavePinPad_Click"/>
                         </StackPanel>
                     </StackPanel>

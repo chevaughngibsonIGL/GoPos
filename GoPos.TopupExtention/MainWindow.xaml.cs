@@ -413,8 +413,13 @@ namespace GoPos.TopupAddon
             }
 
             USBPinpadConnected = true;
-            Log.Information("PIN pad connected — COM port: {ComPort}", USBDeviceProperties.COMPort);
-            AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
+            var detectedPort = USBDeviceProperties.COMPort;
+            var overridePort = _config.GetValue("PinPadComPort");
+            var activePort   = !string.IsNullOrEmpty(overridePort) && overridePort != "Auto"
+                               ? overridePort : detectedPort;
+            Log.Information("PIN pad connected — COM port: {ComPort} (override: {Override})",
+                detectedPort, overridePort ?? "none");
+            AppRoutines.SyncComPort(activePort);
         }
 
         private void USBPort_USBDeviceAttached(object sender, USBClass.USBDeviceEventArgs e)
@@ -428,9 +433,13 @@ namespace GoPos.TopupAddon
                             _pinPad.SerialDevice.ProductID, ref USBDeviceProperties, true, null))
                     {
                         USBPinpadConnected = true;
-                        Log.Information("PIN pad reconnected — COM port: {ComPort}",
-                            USBDeviceProperties.COMPort);
-                        AppRoutines.SyncComPort(USBDeviceProperties.COMPort);
+                        var detectedPortR = USBDeviceProperties.COMPort;
+                        var overridePortR = _config.GetValue("PinPadComPort");
+                        var activePortR   = !string.IsNullOrEmpty(overridePortR) && overridePortR != "Auto"
+                                            ? overridePortR : detectedPortR;
+                        Log.Information("PIN pad reconnected — COM port: {ComPort} (override: {Override})",
+                            detectedPortR, overridePortR ?? "none");
+                        AppRoutines.SyncComPort(activePortR);
                         MessageBox.Show("PinPad Connected.", "PinPad Status",
                             MessageBoxButton.OK, MessageBoxImage.Information);
                     }
