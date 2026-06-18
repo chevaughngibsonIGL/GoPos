@@ -44,6 +44,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\GoPos.Logger\GoPos.Logger.csproj" />
+        <ProjectReference Include="..\GoPos.Networking\GoPos.Networking.csproj" />
     </ItemGroup>
 
     <ItemGroup>

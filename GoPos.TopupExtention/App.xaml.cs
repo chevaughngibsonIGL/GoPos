@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Ports;
@@ -6,10 +6,11 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
-using GoPos.TopupAddon.ConnectedService;
-using GoPos.TopupAddon.ConnectedService.Dto;
-using GoPos.TopupAddon.ConnectedService.GoApi;
-using GoPos.TopupAddon.ConnectedService.RestRequestClient;
+using GoPos.Networking;
+using GoPos.Networking.CredentialManager;
+using GoPos.Networking.Dto;
+using GoPos.Networking.GoApi;
+using GoPos.Networking.Http;
 using GoPos.TopupAddon.Exception;
 using GoPos.TopupAddon.HelperServices;
 using GoPos.TopupAddon.POS;
@@ -17,10 +18,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PinPad;
-using RestSharp;
 using GoPos.Logger;
 using Serilog;
-using Serilog.Events;
 using Newtonsoft.Json.Linq;
 
 namespace GoPos.TopupAddon
@@ -46,7 +45,7 @@ namespace GoPos.TopupAddon
 
             try
             {
-                
+
                 if (e.Args.Length > 0)
                 {
                     string rawArgs = string.Join(" ", e.Args);
@@ -63,12 +62,12 @@ namespace GoPos.TopupAddon
                     );
                     ShutdownApplication();
                 }
-                
+
                 await Host.StartAsync();
 
                 var topUpArgs = Host.Services.GetRequiredService<TopUpArgs>();
                 PopulateArgs(e.Args, topUpArgs);
-                    
+
                 if (!await AuthenticateDevice())
                 {
                     ShutdownApplication();
@@ -147,10 +146,24 @@ namespace GoPos.TopupAddon
                         }
                         return pinPadManager.SerialDevice;
                     });
-                    services.AddSingleton<ICredentialManager, CredentialManager>();
-                    services.AddSingleton<IRestClient, RestClient>();
-                    services.AddSingleton<IRestRequestClient, RestRequestClient>();
-                    services.AddSingleton<IGoApiService, GoApiService>();
+
+                    services.AddSingleton<GoNetworkingOptions>(sp =>
+                    {
+                        var config = new ConfigurationBuilder()
+                            .SetBasePath(Directory.GetCurrentDirectory())
+                            .AddJsonFile("config.json", optional: true)
+                            .Build();
+                        var timeoutSec = int.TryParse(config["HttpTimeoutSeconds"], out var t) && t >= 10
+                            ? t : 120;
+                        return new GoNetworkingOptions
+                        {
+                            Country     = config["Country"] ?? "Trinidad",
+                            HttpTimeout = TimeSpan.FromSeconds(timeoutSec)
+                        };
+                    });
+                    services.AddSingleton<ICredentialManager, CredentialManagerService>();
+                    services.AddSingleton<IGoHttpClient, GoHttpClient>();
+                    services.AddSingleton<IGoApiService, GoPos.Networking.GoApi.GoApiService>();
                     services.AddSingleton<TopUpArgs>();
                 })
                 .Build();
@@ -249,49 +262,28 @@ namespace GoPos.TopupAddon
 
             try
             {
-                var apiService = Host.Services.GetRequiredService<IGoApiService>();
+                var apiService        = Host.Services.GetRequiredService<IGoApiService>();
                 var credentialManager = Host.Services.GetRequiredService<ICredentialManager>();
 
-                Log.Debug("Retrieving JWT content ");
-                var jwtContent = credentialManager.JwtContent();
+                Log.Debug("Retrieving JWT content");
+                var claims = credentialManager.GetClaims();
 
-                if (jwtContent == null || jwtContent.Expiration <= DateTime.UtcNow)
+                if (claims == null || claims.Expiration <= DateTime.UtcNow)
                 {
                     Log.Information("JWT is missing or expired. Proceeding with device registration.");
 
-                    var configuration = new ConfigurationBuilder()
-                        .SetBasePath(Directory.GetCurrentDirectory())
-                        .AddJsonFile("config.json", optional: true)
-                        .Build();
+                    var result = await apiService.AuthorizeDevice();
 
-                    var country = configuration["Country"];
-                    Log.Debug("Country from configuration: {Country}", country);
-
-                    if (string.IsNullOrEmpty(country))
-                    {
-                        Log.Warning("Country not present in config.json. Shutting down application.");
-                        MessageBox.Show(
-                            "Country Not Present in config.json",
-                            "Device Error",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Error
-                        );
-                    }
-
-                    Log.Debug("Registering device with Go API");
-                    var rr = new RegistrationRequest();
-                    var response = await apiService.AuthorizeDevice(rr);
-                    
-
-                    if (response is { Status: RegistrationRequestStatus.Authorized })
+                    if (result.Success && result.Data is { Status: RegistrationRequestStatus.Authorized })
                     {
                         Log.Information("Device successfully authorized");
                         return true;
-                    }else if (response is { Status : RegistrationRequestStatus.Awaiting })
+                    }
+                    else if (result.Data?.Status == RegistrationRequestStatus.Awaiting)
                     {
-                        Log.Warning("Device authorization failed. Status: {Status}", response.Status);
+                        Log.Warning("Device authorization pending. Status: {Status}", result.Data.Status);
                         MessageBox.Show(
-                            "Awaiting Authroization, Please Contant Support",
+                            "Awaiting Authorization, Please Contact Support",
                             "Device Unauthorized",
                             MessageBoxButton.OK,
                             MessageBoxImage.Error
@@ -299,7 +291,8 @@ namespace GoPos.TopupAddon
                     }
                     else
                     {
-                        Log.Warning("Device authorization failed. Status: {Status}", response.Status);
+                        var error = result.Error ?? result.Data?.Status.ToString() ?? "Unknown";
+                        Log.Warning("Device authorization failed. Error: {Error}", error);
                         MessageBox.Show(
                             "This Device is not Authorized to transact",
                             "Device Unauthorized",

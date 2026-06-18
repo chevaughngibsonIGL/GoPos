@@ -45,13 +45,13 @@ GoPos.TopupExtention.exe CLERKID 50.00 BARCODE           ← legacy positional f
 1. `GoLogger.Initialize("GoPos.TopupAddon")` — sets up the Serilog pipeline writing to `%COMMONAPPDATA%\GoPos\TopupAddon\Logs\GoPos.TopupAddon-.log`. Also reads the persisted log level so developer-enabled logging survives restarts.
 2. `GoLogger.WatchForChanges()` — starts a `FileSystemWatcher` on the log config file. If an administrator changes the log level in `GoPos.Settings`, the change propagates instantly to this process via the `LevelSwitch`.
 3. `ConfigureHost()` — builds a `Microsoft.Extensions.Hosting` DI container. Services registered:
-   - `ICredentialManager` (Windows Credential Store wrapper)
-   - `IRestClient` (RestSharp)
-   - `IRestRequestClient` (RestSharp wrapper)
-   - `IGoApiService → GoApiService` (ConnectedService version, see below)
+   - `GoNetworkingOptions` — reads `Country` and `HttpTimeoutSeconds` from `config.json`; defaults to 120 s
+   - `ICredentialManager → CredentialManagerService` (GoPos.Networking — Windows Credential Store wrapper)
+   - `IGoHttpClient → GoHttpClient` (GoPos.Networking — RestSharp wrapper)
+   - `IGoApiService → GoPos.Networking.GoApi.GoApiService`
    - `MainWindow`, `TopUpArgs`
 4. `EnsureConfigExists()` — writes a default `config.json` next to the executable if one does not exist.
-5. `AuthenticateDevice()` — loads the JWT from Credential Manager. If missing or expired, calls `GoApiService.AuthorizeDevice()` which POSTs to `/api/v2/DesktopTerminal/RegisterDevice`. A valid JWT is required before the main window opens.
+5. `AuthenticateDevice()` — calls `credentialManager.GetClaims()`. If claims are null or the JWT is expired, calls `apiService.AuthorizeDevice()` which POSTs to `/api/v2/DesktopTerminal/RegisterDevice`. Returns `ApiResult<RegistrationResponse>`. A valid JWT is required before the main window opens.
 6. `MainWindow` is resolved from DI and shown.
 
 If a PIN pad is not found during DI resolution, a `DeviceNotFoundException` is thrown, a message is shown, and the application shuts down.
@@ -125,14 +125,11 @@ Communication uses the EzTopup ECR serial protocol over a COM port. The port num
 
 USB hot-plug is detected via Win32 `WM_DEVICECHANGE` messages. `MainWindow` hooks `WndProc` through `HwndSource` and delegates to `USBClass.ProcessWindowsMessage()`.
 
-### GoApiService (ConnectedService version)
+### Networking in GoPos.TopupExtention
 
-`GoPos.TopupExtention` uses its own `GoApiService` in `ConnectedService/GoApi/GoApiService.cs`. This is separate from the one in `GoPos.Networking` and was the original implementation. It:
+`GoPos.TopupExtention` uses `GoPos.Networking.GoApi.GoApiService` exclusively. The legacy `ConnectedService/GoApi/GoApiService.cs` is retained as dead code (not registered in DI) for reference but is not called. All API calls go through the shared `GoPos.Networking` library.
 
-- Takes `IRestClient` and `IServiceProvider` via constructor injection.
-- `SendTopUp()` — loads JWT, loads device token from `ICredentialManager.LoadDeviceToken()`, assembles headers, POSTs the request.
-- `AuthorizeDevice()` — registers the device and stores the returned JWT.
-- Does not use `GoNetworkingOptions`; the base URL is hardcoded via `#if DEBUG` pragma.
+`TopUpWorker_RunWorkerCompleted` receives `ApiResult<VoucherTopDto>` — unwrap `.Success` and `.Data` before reading response fields. ResponseCode `"00"` = success.
 
 ---
 
@@ -394,5 +391,5 @@ Key security rules:
 
 1. Add a method to `IGoApiService` in `GoPos.Networking`.
 2. Implement in `GoPos.Networking.GoApi.GoApiService` using the existing `_http.PostAsync<T>` pattern with the standard header dictionary.
-3. Add the same method to `GoPos.TopupExtention\ConnectedService\GoApi\IGoApiService` and `GoApiService` if TopupExtention needs to call it.
-4. Return `ApiResult<T>` from the Networking version; handle `.Success` at the call site.
+3. Return `ApiResult<T>`; call sites in both `GoPos.Settings` and `GoPos.TopupExtention` unwrap `.Success` and `.Data` before use.
+4. No changes needed in `ConnectedService` — it is not used.

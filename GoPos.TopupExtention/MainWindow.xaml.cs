@@ -9,8 +9,8 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
-using GoPos.TopupAddon.ConnectedService.Dto;
-using GoPos.TopupAddon.ConnectedService.GoApi;
+using GoPos.Networking.Dto;
+using GoPos.Networking.GoApi;
 using GoPos.TopupAddon.HelperServices;
 using Microsoft.Extensions.Configuration;
 using Serilog;
@@ -34,7 +34,7 @@ namespace GoPos.TopupAddon
 
         private USBClass USBPort;
         private USBClass.DeviceProperties USBDeviceProperties;
-        private bool USBPinpadConnected = false;
+        private volatile bool USBPinpadConnected = false;
 
         public MainWindow(App.TopUpArgs topUpArgs, IGoApiService goApiService)
         {
@@ -205,8 +205,8 @@ namespace GoPos.TopupAddon
             try
             {
                 var request = (SMSTopupRequest)e.Argument;
-                var response = _goApiService.SendTopUp(request).GetAwaiter().GetResult();
-                e.Result = response;
+                var result = _goApiService.SendTopUp(request).GetAwaiter().GetResult();
+                e.Result = result;
             }
             catch (System.Exception ex)
             {
@@ -218,16 +218,17 @@ namespace GoPos.TopupAddon
         private void TopUpWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
             HideModal();
-            if (e.Result is VoucherTopDto response && response.ResponseCode == "00")
+            if (e.Result is ApiResult<VoucherTopDto> result && result.Success && result.Data?.ResponseCode == "00")
             {
-                string details = $"Trans ID: {response.TransactionId}\nCarrier: {Carrier}\nAmount: ${_topUpArgs.amt}";
+                string details = $"Trans ID: {result.Data.TransactionId}\nCarrier: {Carrier}\nAmount: ${_topUpArgs.amt}";
                 ShowResultModal(true, "Top-up Successful!", details);
             }
             else
             {
-                var errorResponse = e.Result as VoucherTopDto;
-                string error = errorResponse?.ResponseMessage ?? "An unknown error occurred during the transaction.";
-                ShowResultModal(false, "Transaction Failed", $"{error} (Code: {errorResponse?.ResponseCode})");
+                var errorResult = e.Result as ApiResult<VoucherTopDto>;
+                string error = errorResult?.Data?.ResponseMessage ?? errorResult?.Error ?? "An unknown error occurred during the transaction.";
+                string code  = errorResult?.Data?.ResponseCode ?? "N/A";
+                ShowResultModal(false, "Transaction Failed", $"{error} (Code: {code})");
             }
         }
 
