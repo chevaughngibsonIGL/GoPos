@@ -4,6 +4,7 @@ using System;
 using System.Windows;
 using GoPos.Data;
 using GoPos.Data.Services;
+using GoPos.Logger;
 using GoPos.Settings.Services;
 
 public partial class App : Application
@@ -14,8 +15,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        AppLogger.Initialize();
-        AppStorage.Configure(loggerFactory: AppLogger.Factory);
+        GoLogger.Initialize("GoPos.Settings");
+        AppStorage.Configure(loggerFactory: GoLogger.Factory);
 
         DispatcherUnhandledException += (_, args) =>
         {
@@ -31,7 +32,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        AppLogger.Flush();
+        GoLogger.Flush();
         base.OnExit(e);
     }
 }

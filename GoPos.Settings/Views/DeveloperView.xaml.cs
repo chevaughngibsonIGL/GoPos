@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using GoPos.Data;
+using GoPos.Logger;
 using GoPos.Settings.Services;
 using Serilog.Events;
 
@@ -29,11 +30,11 @@ public partial class
         DbPathLabel.Text  = AppStorage.Instance.DbPath;
         AppDirLabel.Text  = AppDomain.CurrentDomain.BaseDirectory;
         RuntimeLabel.Text = $".NET {Environment.Version}  |  {Environment.OSVersion}";
-        LogPathLabel.Text  = AppLogger.LogFolder;
+        LogPathLabel.Text  = GoLogger.LogFolder;
 
         // Restore logging toggle state
-        LogToggle.IsChecked = AppLogger.IsEnabled;
-        LogLevelBox.IsEnabled = AppLogger.IsEnabled;
+        LogToggle.IsChecked = GoLogger.IsEnabled;
+        LogLevelBox.IsEnabled = GoLogger.IsEnabled;
         SyncLevelBox();
 
         // Restore saved network settings
@@ -64,13 +65,13 @@ public partial class
         if (enable)
         {
             var level = SelectedLevel();
-            AppLogger.Enable(level);
-            AppStorage.Configure(loggerFactory: AppLogger.Factory);
+            GoLogger.Enable(level);
+            AppStorage.Configure(loggerFactory: GoLogger.Factory);
             ShowStatus($"Logging enabled at {level} level. Writing to Logs folder.");
         }
         else
         {
-            AppLogger.Disable();
+            GoLogger.Disable();
             ShowStatus("Logging disabled.");
         }
     }
@@ -79,7 +80,7 @@ public partial class
     {
         if (LogToggle.IsChecked != true) return;
         var level = SelectedLevel();
-        AppLogger.Enable(level);
+        GoLogger.Enable(level);
         ShowStatus($"Log level changed to {level}.");
     }
 
@@ -98,7 +99,7 @@ public partial class
 
     private void SyncLevelBox()
     {
-        var current = AppLogger.CurrentLevel.ToString();
+        var current = GoLogger.CurrentLevel.ToString();
         foreach (ComboBoxItem item in LogLevelBox.Items)
         {
             if (item.Content?.ToString() == current)
@@ -111,7 +112,7 @@ public partial class
 
     private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
     {
-        var folder = AppLogger.LogFolder;
+        var folder = GoLogger.LogFolder;
         if (!Directory.Exists(folder))
         {
             ShowStatus("Log folder does not exist yet. Enable logging to create it.", isError: true);

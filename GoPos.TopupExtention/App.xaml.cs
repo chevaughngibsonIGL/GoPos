@@ -18,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PinPad;
 using RestSharp;
+using GoPos.Logger;
 using Serilog;
 using Serilog.Events;
 using Newtonsoft.Json.Linq;
@@ -33,7 +34,8 @@ namespace GoPos.TopupAddon
 
         public App()
         {
-            ConfigureLogger();
+            GoLogger.Initialize("GoPos.TopupAddon");
+            GoLogger.WatchForChanges();
             ConfigureHost();
             SetupGlobalExceptionCatchers();
         }
@@ -152,31 +154,6 @@ namespace GoPos.TopupAddon
                     services.AddSingleton<TopUpArgs>();
                 })
                 .Build();
-        }
-
-        private void ConfigureLogger()
-        {
-            string logDirectory = Path.Combine(Directory.GetCurrentDirectory(), "Logs");
-
-            if (!Directory.Exists(logDirectory))
-                Directory.CreateDirectory(logDirectory);
-
-            Log.Logger = new LoggerConfiguration()
-                .MinimumLevel.Debug()
-                .Enrich.WithProperty("Application", "GoPos.TopupAddon")
-                .WriteTo.Console(
-                    outputTemplate: "{Timestamp:HH:mm:ss} [{Level:u3}] {Message:lj} {Exception}")
-                .WriteTo.File(
-                    path: Path.Combine(logDirectory, $"{DateTime.Now:yyyy-MM-dd}.txt"),
-                    restrictedToMinimumLevel: LogEventLevel.Debug,
-                    rollingInterval: RollingInterval.Day,
-                    retainedFileCountLimit: 30,
-                    outputTemplate:
-                    "{NewLine}{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj} {Exception}"
-                )
-                .CreateLogger();
-
-            Log.Debug("Logger configured. Logs are stored in: {LogDirectory}", logDirectory);
         }
 
         private void SetupGlobalExceptionCatchers()

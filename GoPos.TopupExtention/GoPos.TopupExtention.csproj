@@ -43,6 +43,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\GoPos.Logger\GoPos.Logger.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="CredentialManagement" Version="1.0.2" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.2" />
         <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.2" />
