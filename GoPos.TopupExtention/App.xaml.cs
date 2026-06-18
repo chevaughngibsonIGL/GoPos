@@ -31,6 +31,7 @@ namespace GoPos.TopupExtention
         {
             GoLogger.Initialize("GoPos.TopupAddon");
             InitializeLoggingFromStorage();
+            EnsureSqliteDefaults();
             GoLogger.WatchForChanges();
             ConfigureHost();
             SetupGlobalExceptionCatchers();
@@ -57,6 +58,44 @@ namespace GoPos.TopupExtention
             catch
             {
                 // Storage not available — stay at default Fatal level (logging off)
+            }
+        }
+
+        // Seeds required default values into SQLite when the database is first created,
+        // replacing the old config.json bootstrap. Real values are written by GoPos.Settings
+        // after RetrieveSetup runs; these defaults keep the extension functional beforehand.
+        private static void EnsureSqliteDefaults()
+        {
+            try
+            {
+                var factory = new DbConnectionFactory(AppStorage.Instance.DbPath);
+                var config  = new ConfigRepository(factory);
+
+                if (string.IsNullOrEmpty(config.GetValue("Country")))
+                    config.SetValue("Country", "Trinidad");
+
+                // Seed default PLU → carrier mappings only when the table is empty.
+                // After Setup these are superseded by real server-provided entries.
+                var plu = new PluConfig();
+                plu.LoadSettings();
+                if (plu.ConfigData.Count == 0)
+                {
+                    new PluConfig(new PluConfigProperties
+                    {
+                        CarrierID = "BMO", CarrierName = "BMobile",
+                        MerchantID = "", PluCode = "0000000009200", ProductType = "1225"
+                    }).SaveSettings();
+                    new PluConfig(new PluConfigProperties
+                    {
+                        CarrierID = "DIG", CarrierName = "Digicel",
+                        MerchantID = "", PluCode = "0000000009232", ProductType = "1223"
+                    }).SaveSettings();
+                    Log.Information("Seeded default PluConfig entries (pre-Setup fallback)");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "EnsureSqliteDefaults failed — PLU lookup may not work before Setup");
             }
         }
 
