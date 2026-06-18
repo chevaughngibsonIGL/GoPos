@@ -111,6 +111,10 @@ public sealed class GoApiService : IGoApiService
             ["X-Authorization"] = $"Bearer {token}"
         };
 
+        var deviceToken = _credentials.LoadDeviceToken();
+        if (!string.IsNullOrEmpty(deviceToken))
+            headers["X-Device-Token"] = deviceToken;
+
         try
         {
             var response = await _http.PostAsync<VoucherTopDto>(endpoint, headers, request);
@@ -204,6 +208,9 @@ public sealed class GoApiService : IGoApiService
             // Store JWT silently — the user never sees this
             if (!string.IsNullOrEmpty(response.JwtToken))
                 _credentials.SaveJwt(response.JwtToken);
+
+            // Store device token so it can be included in subsequent transaction calls
+            _credentials.SaveDeviceToken(deviceToken);
 
             return ApiResult<SetupResponse>.Ok(response);
         }

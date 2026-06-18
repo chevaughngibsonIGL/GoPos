@@ -22,4 +22,10 @@ public sealed class GoNetworkingOptions
 
     /// <summary>HTTP request timeout applied to all API calls.</summary>
     public TimeSpan HttpTimeout { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Device token obtained during initial setup (RetrieveSetup).
+    /// Sent as X-Device-Token header on every subsequent API call.
+    /// </summary>
+    public string DeviceToken { get; set; } = string.Empty;
 }

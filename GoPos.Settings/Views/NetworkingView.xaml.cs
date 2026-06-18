@@ -43,8 +43,9 @@ public partial class NetworkingView : UserControl
             return sc.ApiKey ?? string.Empty;
         });
 
-        _clearToken    = token;
-        ApiKey.Password = token;
+        _clearToken        = token;
+        ApiKey.Password    = token;
+        ApiKeyVisible.Text = token;
     }
 
     private async Task LoadConfigGridAsync()
@@ -57,14 +58,12 @@ public partial class NetworkingView : UserControl
 
     private async void RetrieveDetails_Click(object sender, RoutedEventArgs e)
     {
-        var token = ApiKey.Password;
+        var token = _clearToken;
         if (string.IsNullOrWhiteSpace(token))
         {
             ShowStatus("Device token is required.", isError: true);
             return;
         }
-
-        _clearToken = token;
         RetrieveBtn.IsEnabled    = false;
         RetrievingText.Visibility = Visibility.Visible;
 
@@ -102,6 +101,19 @@ public partial class NetworkingView : UserControl
         await Task.Run(() =>
         {
             var conn = AppStorage.Instance.Connection();
+
+            // ⓪ MerchantSettings — populated from server; read-only in the UI
+            if (!string.IsNullOrEmpty(data.MerchantId))
+            {
+                var ms = new MerchantSettings
+                {
+                    MerchantID       = data.MerchantId,
+                    TerminalID       = data.TerminalId   ?? string.Empty,
+                    TerminalName     = data.TerminalName ?? string.Empty,
+                    TerminalPassword = data.TerminalPass ?? string.Empty,
+                };
+                ms.SaveSettings();
+            }
 
             // ① StoreConfig — BranchId, BranchName, token
             var sc = new StoreConfig();
@@ -240,11 +252,16 @@ public partial class NetworkingView : UserControl
 
     // ── Show / hide token ────────────────────────────────────────────────────
 
+    private void ApiKey_PasswordChanged(object sender, RoutedEventArgs e)
+        => _clearToken = ApiKey.Password;
+
     private void ShowApiKey_Click(object sender, RoutedEventArgs e)
     {
         _showToken = !_showToken;
-        ShowApiKeyBtn.Content = _showToken ? "Hide" : "Show";
-        ApiKey.Password = _clearToken;
+        ShowApiKeyBtn.Content    = _showToken ? "Hide" : "Show";
+        ApiKeyVisible.Text       = _clearToken;
+        ApiKey.Visibility        = _showToken ? Visibility.Collapsed : Visibility.Visible;
+        ApiKeyVisible.Visibility = _showToken ? Visibility.Visible   : Visibility.Collapsed;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

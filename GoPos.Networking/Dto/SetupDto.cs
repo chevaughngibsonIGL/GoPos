@@ -20,6 +20,10 @@ public sealed class SetupResponse
     [JsonPropertyName("usbIdentifiers")] public List<UsbIdentifierDto>? UsbIdentifiers { get; set; }
     [JsonPropertyName("carriers")]       public List<CarrierDto>?       Carriers       { get; set; }
     [JsonPropertyName("products")]       public List<ProductDto>?       Products       { get; set; }
+    [JsonPropertyName("merchantId")]     public string?                 MerchantId     { get; set; }
+    [JsonPropertyName("terminalId")]     public string?                 TerminalId     { get; set; }
+    [JsonPropertyName("terminalName")]   public string?                 TerminalName   { get; set; }
+    [JsonPropertyName("terminalPass")]   public string?                 TerminalPass   { get; set; }
 }
 
 public sealed class UsbIdentifierDto

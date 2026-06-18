@@ -48,9 +48,15 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <PasswordBox x:Name="ApiKey"
-                                         Style="{StaticResource FieldPassword}"
-                                         Grid.Column="0"/>
+                            <Grid Grid.Column="0">
+                                <PasswordBox x:Name="ApiKey"
+                                             Style="{StaticResource FieldPassword}"
+                                             PasswordChanged="ApiKey_PasswordChanged"/>
+                                <TextBox x:Name="ApiKeyVisible"
+                                         Style="{StaticResource FieldInput}"
+                                         IsReadOnly="True"
+                                         Visibility="Collapsed"/>
+                            </Grid>
                             <Button x:Name="ShowApiKeyBtn" Content="Show"
                                     Style="{StaticResource BtnGhost}"
                                     Width="54" Margin="6,0,0,0"

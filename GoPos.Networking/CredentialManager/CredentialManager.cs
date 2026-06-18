@@ -42,6 +42,38 @@ public sealed class CredentialManagerService : ICredentialManager
             throw new InvalidOperationException("Failed to save JWT to Credential Manager.");
     }
 
+    private const string DeviceTokenTarget = "GoPos_DeviceToken";
+
+    public void SaveDeviceToken(string token)
+    {
+        var existing = new Credential { Target = DeviceTokenTarget };
+        if (existing.Load())
+            existing.Delete();
+
+        var cred = new Credential
+        {
+            Target          = DeviceTokenTarget,
+            Username        = "device",
+            Password        = token,
+            PersistanceType = PersistanceType.LocalComputer
+        };
+
+        cred.Save();
+    }
+
+    public string? LoadDeviceToken()
+    {
+        try
+        {
+            var cred = new Credential { Target = DeviceTokenTarget };
+            return cred.Load() ? cred.Password : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public JwtClaims? GetClaims()
     {
         string? raw;

@@ -79,12 +79,12 @@ public partial class DeviceConfigView : UserControl
         TerminalId.Text       = ms.TerminalID      ?? string.Empty;
         TerminalName.Text     = ms.TerminalName    ?? string.Empty;
         _clearPassword        = ms.TerminalPassword ?? string.Empty;
-        TerminalPassword.Password = _clearPassword;
+        TerminalPassword.Text = new string('•', _clearPassword.Length);
     }
 
     private async Task LoadStoreAsync()
     {
-        var (sc, lanes) = await Task.Run(() =>
+        var (sc, lanes, minAmt, maxAmt) = await Task.Run(() =>
         {
             var s = new StoreConfig();
             s.LoadSettings();
@@ -92,7 +92,9 @@ public partial class DeviceConfigView : UserControl
             var laneList = string.IsNullOrEmpty(raw)
                 ? new List<string>()
                 : new List<string>(raw.Split(','));
-            return (s, laneList);
+            var min = App.Config.GetValue("MinAmount") ?? "0";
+            var max = App.Config.GetValue("MaxAmount") ?? "9999";
+            return (s, laneList, min, max);
         });
 
         BranchId.Text   = sc.BranchID   ?? string.Empty;
@@ -108,46 +110,12 @@ public partial class DeviceConfigView : UserControl
 
         PinPadTimeout.Text            = sc.PinPadTimeOut.ToString();
         PinPadConfirmPrompt.IsChecked = sc.PinPadConfirmPrompt;
+        MinAmount.Text                = minAmt;
+        MaxAmount.Text                = maxAmt;
     }
     
 
     // ── Save ────────────────────────────────────────────────────────────────
-
-    private async void SaveMerchant_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var id       = MerchantId.Text.Trim();
-            var termId   = TerminalId.Text.Trim();
-            var termName = TerminalName.Text.Trim();
-            var pass     = TerminalPassword.Password;
-
-            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(termId))
-            {
-                ShowStatus("Merchant ID and Terminal ID are required.", isError: true);
-                return;
-            }
-
-            await Task.Run(() =>
-            {
-                var s = new MerchantSettings
-                {
-                    MerchantID       = id,
-                    TerminalID       = termId,
-                    TerminalName     = termName,
-                    TerminalPassword = pass,
-                };
-                s.SaveSettings();
-            });
-
-            _clearPassword = pass;
-            ShowStatus("Merchant settings saved.");
-        }
-        catch (Exception ex)
-        {
-            ShowStatus($"Save failed: {ex.Message}", isError: true);
-        }
-    }
 
     private async void SaveStore_Click(object sender, RoutedEventArgs e)
     {
@@ -159,10 +127,18 @@ public partial class DeviceConfigView : UserControl
                 return;
             }
 
+            var minAmt = MinAmount.Text.Trim();
+            var maxAmt = MaxAmount.Text.Trim();
+            if (!decimal.TryParse(minAmt, out _) || !decimal.TryParse(maxAmt, out _))
+            {
+                ShowStatus("Min and Max amounts must be numeric.", isError: true);
+                return;
+            }
+
             var branchId   = BranchId.Text.Trim();
             var branchName = BranchName.Text.Trim();
             var lane       = LaneNo.SelectedItem as string ?? string.Empty;
-            var confirm = PinPadConfirmPrompt.IsChecked == true;
+            var confirm    = PinPadConfirmPrompt.IsChecked == true;
 
             await Task.Run(() =>
             {
@@ -177,6 +153,9 @@ public partial class DeviceConfigView : UserControl
                 s.PinPadConfirmPrompt = confirm;
 
                 s.SaveSettings();
+
+                App.Config.SetValue("MinAmount", minAmt);
+                App.Config.SetValue("MaxAmount", maxAmt);
             });
 
             ShowStatus("Store settings saved.");
@@ -192,26 +171,11 @@ public partial class DeviceConfigView : UserControl
 
     private void ShowPass_Click(object sender, RoutedEventArgs e)
     {
-        _showingPass = !_showingPass;
+        _showingPass        = !_showingPass;
         ShowPassBtn.Content = _showingPass ? "Hide" : "Show";
-
-        if (_showingPass)
-        {
-            // Replace PasswordBox with a plain TextBox overlay
-            TerminalPassword.Visibility = Visibility.Collapsed;
-            TerminalPassword.Password   = _clearPassword;
-            // We surface the clear text via the PasswordBox itself (still readable)
-            // A simpler approach: just set PasswordChar to space
-            TerminalPassword.FontSize = _showingPass ? 13 : 20;
-        }
-        else
-        {
-            TerminalPassword.Visibility = Visibility.Visible;
-        }
-
-        // Toggle PasswordChar to show/hide (workaround: re-set password)
-        var current = TerminalPassword.Password;
-        TerminalPassword.Password = current;
+        TerminalPassword.Text = _showingPass
+            ? _clearPassword
+            : new string('•', _clearPassword.Length);
     }
 
     // ── Status banner ────────────────────────────────────────────────────────

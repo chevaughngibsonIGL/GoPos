@@ -102,6 +102,21 @@ public class CredentialManager :ICredentialManager
         };
     }
 
+    private const string DeviceTokenTarget = "GoPos_DeviceToken";
+
+    public string? LoadDeviceToken()
+    {
+        try
+        {
+            var cred = new Credential { Target = DeviceTokenTarget };
+            return cred.Load() ? cred.Password : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public class JwtTokenAccessorDto
     {
         public string Terminal { get; set; } = string.Empty;

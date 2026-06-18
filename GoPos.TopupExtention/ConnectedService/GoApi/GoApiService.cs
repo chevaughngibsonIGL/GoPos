@@ -122,6 +122,10 @@ public class GoApiService : IGoApiService
             var headers = new System.Collections.Generic.Dictionary<string, string>();
             headers.Add("X-Authorization", token);
 
+            var deviceToken = credentialManager.LoadDeviceToken();
+            if (!string.IsNullOrEmpty(deviceToken))
+                headers["X-Device-Token"] = deviceToken;
+
             var topupResponse = await restRequestClient.PostAsync<VoucherTopDto>(endpoint, headers, request);
             
        
