@@ -54,6 +54,7 @@ public sealed class AppStorage
     private readonly ILogger<AppStorage> _log;
     private SqliteConnection? _conn;
     private readonly object _connLock = new();
+    
 
     private AppStorage()
     {

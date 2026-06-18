@@ -92,7 +92,7 @@ public partial class MainWindow : Window
         if (_devUnlocked) return;
 
         var now = DateTime.UtcNow;
-        if (_versionClickCount == 0 || (now - _firstClickAt).TotalSeconds > 5)
+        if (_versionClickCount == 0 || (now - _firstClickAt).TotalSeconds > 3)
         {
             _versionClickCount = 1;
             _firstClickAt      = now;

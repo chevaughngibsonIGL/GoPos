@@ -33,7 +33,7 @@
                                Visibility="Collapsed" Margin="0,0,0,6"/>
                     <TextBlock x:Name="VersionLabel"
                                Text="v1.0.1" Foreground="#334155"
-                               FontSize="11" Cursor="Hand"
+                               FontSize="11"
                                MouseLeftButtonDown="VersionLabel_Click"/>
                 </StackPanel>
 

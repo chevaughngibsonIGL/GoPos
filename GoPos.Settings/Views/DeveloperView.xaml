@@ -163,6 +163,31 @@
                                     </StackPanel>
                                 </Grid>
 
+                                <!-- Log timeout + expiry status -->
+                                <Grid Margin="0,0,0,16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Log collection timeout" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock x:Name="LogExpiryLabel" FontSize="12"
+                                                   Foreground="{StaticResource TextMuted}"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                        <TextBox x:Name="LogTimeoutInput" Width="56" Height="36"
+                                                 Text="1" FontSize="13"
+                                                 VerticalContentAlignment="Center"
+                                                 TextAlignment="Center"
+                                                 IsEnabled="False"/>
+                                        <TextBlock Text=" days  (max 31)" FontSize="12"
+                                                   Foreground="{StaticResource TextMuted}"
+                                                   VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>

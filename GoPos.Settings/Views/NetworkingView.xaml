@@ -59,7 +59,7 @@
                             </Grid>
                             <Button x:Name="ShowApiKeyBtn" Content="Show"
                                     Style="{StaticResource BtnGhost}"
-                                    Width="54" Margin="6,0,0,0"
+                                    Width="64" Margin="6,0,0,0"
                                     Grid.Column="1"
                                     Click="ShowApiKey_Click"/>
                         </Grid>

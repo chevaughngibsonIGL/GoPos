@@ -1,3 +1,5 @@
+using GoPos.Data;
+
 namespace GoPos.Networking.CredentialManager;
 
 using CredentialManagement;
@@ -39,7 +41,11 @@ public sealed class CredentialManagerService : ICredentialManager
         };
 
         if (!cred.Save())
+        {
+            ErrorLog.Write("Credential Manager", "Failed to save JWT to Credential Manager.");
             throw new InvalidOperationException("Failed to save JWT to Credential Manager.");
+        }
+            
     }
 
     private const string DeviceTokenTarget = "GoPos_DeviceToken";

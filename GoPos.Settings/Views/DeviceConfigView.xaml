@@ -35,12 +35,8 @@
                 <!-- ═══ Merchant Settings ═══ -->
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="Merchant Settings" Style="{StaticResource CardTitle}"/>
-                        <TextBlock FontSize="12" Foreground="{StaticResource TextMuted}"
-                                   TextWrapping="Wrap" Margin="0,0,0,16">
-                            Populated automatically from the server during initial setup. Not editable.
-                        </TextBlock>
-
+                        <TextBlock Text="Merchant Information" Style="{StaticResource CardTitle}"/>
+        
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -52,29 +48,23 @@
                                 <RowDefinition Height="12"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
+                            
 
                             <StackPanel Grid.Row="0" Grid.Column="0">
-                                <TextBlock Text="Merchant ID" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="MerchantId" Style="{StaticResource FieldInput}"
-                                         IsReadOnly="True" Background="#F1F5F9"
-                                         Foreground="{StaticResource TextMuted}"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="0" Grid.Column="2">
                                 <TextBlock Text="Terminal ID" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="TerminalId" Style="{StaticResource FieldInput}"
                                          IsReadOnly="True" Background="#F1F5F9"
                                          Foreground="{StaticResource TextMuted}"/>
                             </StackPanel>
 
-                            <StackPanel Grid.Row="2" Grid.Column="0">
+                            <!--<StackPanel Grid.Row="2" Grid.Column="0">
                                 <TextBlock Text="Terminal Name" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="TerminalName" Style="{StaticResource FieldInput}"
                                          IsReadOnly="True" Background="#F1F5F9"
                                          Foreground="{StaticResource TextMuted}"/>
-                            </StackPanel>
+                            </StackPanel>-->
 
-                            <StackPanel Grid.Row="2" Grid.Column="2">
+                            <!--<StackPanel Grid.Row="2" Grid.Column="2">
                                 <TextBlock Text="Terminal Password" Style="{StaticResource FieldLabel}"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -92,7 +82,7 @@
                                             Grid.Column="1"
                                             Click="ShowPass_Click"/>
                                 </Grid>
-                            </StackPanel>
+                            </StackPanel>-->
                         </Grid>
                     </StackPanel>
                 </Border>

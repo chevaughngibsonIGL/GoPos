@@ -8,6 +8,16 @@
         <UseWPF>true</UseWPF>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <DebugType>none</DebugType>
+        <DebugSymbols>false</DebugSymbols>
+        <Optimize>true</Optimize>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+        <DebugType>embedded</DebugType>
+        <DebugSymbols>true</DebugSymbols>
+    </PropertyGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\GoPos.Data\GoPos.Data.csproj" />
         <ProjectReference Include="..\GoPos.Networking\GoPos.Networking.csproj" />
@@ -15,6 +25,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="System.IO.Ports" Version="10.0.2" />
         <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.2" />
         <PackageReference Include="Serilog" Version="4.3.0" />
         <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />

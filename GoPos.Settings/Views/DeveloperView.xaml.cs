@@ -32,10 +32,14 @@ public partial class
         RuntimeLabel.Text = $".NET {Environment.Version}  |  {Environment.OSVersion}";
         LogPathLabel.Text  = GoLogger.LogFolder;
 
-        // Restore logging toggle state
-        LogToggle.IsChecked = GoLogger.IsEnabled;
-        LogLevelBox.IsEnabled = GoLogger.IsEnabled;
+        // Restore logging toggle + timeout state
+        LogToggle.IsChecked       = GoLogger.IsEnabled;
+        LogLevelBox.IsEnabled     = GoLogger.IsEnabled;
+        LogTimeoutInput.IsEnabled = GoLogger.IsEnabled;
         SyncLevelBox();
+        var savedDays = App.Config.GetValue("LogTimeoutDays");
+        LogTimeoutInput.Text = string.IsNullOrEmpty(savedDays) ? "1" : savedDays;
+        UpdateExpiryLabel();
 
         // Restore saved network settings
         var savedTimeout = App.Config.GetValue("HttpTimeoutSeconds");
@@ -60,21 +64,30 @@ public partial class
     private void LogToggle_Changed(object sender, RoutedEventArgs e)
     {
         bool enable = LogToggle.IsChecked == true;
-        LogLevelBox.IsEnabled = enable;
+        LogLevelBox.IsEnabled     = enable;
+        LogTimeoutInput.IsEnabled = enable;
 
         if (enable)
         {
+            if (!int.TryParse(LogTimeoutInput.Text, out int days) || days < 1 || days > 31)
+            {
+                days = 1;
+                LogTimeoutInput.Text = "1";
+            }
             var level = SelectedLevel();
-            GoLogger.Enable(level);
+            GoLogger.Enable(level, days);
             AppStorage.Configure(loggerFactory: GoLogger.Factory);
-            App.Config.SetValue("LogEnabled", "true");
-            App.Config.SetValue("LogLevel",   level.ToString());
-            ShowStatus($"Logging enabled at {level} level. Writing to Logs folder.");
+            App.Config.SetValue("LogEnabled",     "true");
+            App.Config.SetValue("LogLevel",        level.ToString());
+            App.Config.SetValue("LogTimeoutDays",  days.ToString());
+            UpdateExpiryLabel();
+            ShowStatus($"Logging enabled at {level} level for {days} day(s).");
         }
         else
         {
             GoLogger.Disable();
             App.Config.SetValue("LogEnabled", "false");
+            UpdateExpiryLabel();
             ShowStatus("Logging disabled.");
         }
     }
@@ -83,9 +96,24 @@ public partial class
     {
         if (LogToggle.IsChecked != true) return;
         var level = SelectedLevel();
-        GoLogger.Enable(level);
+        GoLogger.ChangeLevel(level);
         App.Config.SetValue("LogLevel", level.ToString());
         ShowStatus($"Log level changed to {level}.");
+    }
+
+    private void UpdateExpiryLabel()
+    {
+        if (GoLogger.ExpiryUtc.HasValue)
+        {
+            var local = GoLogger.ExpiryUtc.Value.ToLocalTime();
+            LogExpiryLabel.Text = $"Active session expires: {local:ddd d MMM yyyy, h:mm tt}";
+        }
+        else
+        {
+            LogExpiryLabel.Text = GoLogger.IsEnabled
+                ? "No expiry set."
+                : "Logging is currently off.";
+        }
     }
 
     private LogEventLevel SelectedLevel()

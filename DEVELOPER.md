@@ -225,7 +225,7 @@ All ORM classes inherit from `IAppStorageORM` and implement `TableName()`, `Fiel
 
 ### Tables
 
-| Table | Purpose |
+| Table[config.dat](../../../../../../ProgramData/GoPos.TopupExtention/GoPos.TopupExtention/config.dat) | Purpose |
 |---|---|
 | `MerchantSettings` | Terminal identity: MerchantID, TerminalID, TerminalName, TerminalPassword (DPAPI) |
 | `StoreConfig` | Branch, lane, PIN pad timeout, confirm prompt flag, ApiKey (DPAPI) |

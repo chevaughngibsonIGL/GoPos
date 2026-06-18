@@ -103,11 +103,11 @@ public partial class DeviceConfigView : UserControl
             return s;
         });
 
-        MerchantId.Text       = ms.MerchantID     ?? string.Empty;
+        /*MerchantId.Text       = ms.MerchantID     ?? string.Empty;*/
         TerminalId.Text       = ms.TerminalID      ?? string.Empty;
-        TerminalName.Text     = ms.TerminalName    ?? string.Empty;
+        /*TerminalName.Text     = ms.TerminalName    ?? string.Empty;*/
         _clearPassword        = ms.TerminalPassword ?? string.Empty;
-        TerminalPassword.Text = new string('•', _clearPassword.Length);
+        /*TerminalPassword.Text = new string('•', _clearPassword.Length);*/
     }
 
     private async Task LoadStoreAsync()
@@ -190,14 +190,14 @@ public partial class DeviceConfigView : UserControl
 
     // ── Password show/hide ───────────────────────────────────────────────────
 
-    private void ShowPass_Click(object sender, RoutedEventArgs e)
+    /*private void ShowPass_Click(object sender, RoutedEventArgs e)
     {
         _showingPass        = !_showingPass;
         ShowPassBtn.Content = _showingPass ? "Hide" : "Show";
         TerminalPassword.Text = _showingPass
             ? _clearPassword
             : new string('•', _clearPassword.Length);
-    }
+    }*/
 
     // ── Status banner ────────────────────────────────────────────────────────
 

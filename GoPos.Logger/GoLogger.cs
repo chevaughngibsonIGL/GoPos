@@ -33,11 +33,12 @@ public static class GoLogger
 
     public static readonly LoggingLevelSwitch LevelSwitch = new(LogEventLevel.Fatal);
 
-    public static ILoggerFactory Factory    { get; private set; } = NullLoggerFactory.Instance;
-    public static string         LogFolder  { get; private set; } = string.Empty;
-    public static string         LogFile    { get; private set; } = string.Empty;
-    public static bool           IsEnabled  => LevelSwitch.MinimumLevel != LogEventLevel.Fatal;
+    public static ILoggerFactory Factory      { get; private set; } = NullLoggerFactory.Instance;
+    public static string         LogFolder    { get; private set; } = string.Empty;
+    public static string         LogFile      { get; private set; } = string.Empty;
+    public static bool           IsEnabled    => LevelSwitch.MinimumLevel != LogEventLevel.Fatal;
     public static LogEventLevel  CurrentLevel => LevelSwitch.MinimumLevel;
+    public static DateTime?      ExpiryUtc    { get; private set; }
 
     /// <summary>
     /// Call once at application startup before any logging occurs.
@@ -90,12 +91,25 @@ public static class GoLogger
         };
     }
 
-    /// <summary>Enable logging at the given level and persist the choice.</summary>
-    public static void Enable(LogEventLevel level = LogEventLevel.Debug)
+    /// <summary>Enable logging at the given level for up to <paramref name="expiryDays"/> days (1–31).</summary>
+    public static void Enable(LogEventLevel level = LogEventLevel.Debug, int expiryDays = 1)
+    {
+        expiryDays = Math.Clamp(expiryDays, 1, 31);
+        var expiry = DateTime.UtcNow.AddDays(expiryDays);
+        ExpiryUtc = expiry;
+        LevelSwitch.MinimumLevel = level;
+        SaveConfig(new LogConfig { Enabled = true, Level = level.ToString(), ExpiryUtc = expiry.ToString("O") });
+        Log.Information("Logging enabled at {Level} for {Days} day(s), expires {Expiry:u}", level, expiryDays, expiry);
+    }
+
+    /// <summary>Change the active log level without resetting the existing expiry.</summary>
+    public static void ChangeLevel(LogEventLevel level)
     {
         LevelSwitch.MinimumLevel = level;
-        SaveConfig(new LogConfig { Enabled = true, Level = level.ToString() });
-        Log.Information("Logging enabled at {Level} by developer", level);
+        var config = LoadConfig();
+        config.Level = level.ToString();
+        SaveConfig(config);
+        Log.Information("Log level changed to {Level}", level);
     }
 
     /// <summary>Disable logging and persist the choice.</summary>
@@ -103,7 +117,8 @@ public static class GoLogger
     {
         Log.Information("Logging disabled by developer");
         LevelSwitch.MinimumLevel = LogEventLevel.Fatal;
-        SaveConfig(new LogConfig { Enabled = false, Level = "Fatal" });
+        ExpiryUtc = null;
+        SaveConfig(new LogConfig { Enabled = false, Level = "Fatal", ExpiryUtc = null });
     }
 
     public static void Flush() => Log.CloseAndFlush();
@@ -112,6 +127,24 @@ public static class GoLogger
 
     private static void ApplyConfig(LogConfig config)
     {
+        // Auto-expire: if the session has timed out, disable and persist the change
+        if (config.Enabled && config.ExpiryUtc != null)
+        {
+            if (DateTime.TryParse(config.ExpiryUtc, null,
+                    System.Globalization.DateTimeStyles.RoundtripKind, out var expiry)
+                && DateTime.UtcNow >= expiry)
+            {
+                config.Enabled   = false;
+                config.ExpiryUtc = null;
+                SaveConfig(config);
+            }
+        }
+
+        ExpiryUtc = config.Enabled && config.ExpiryUtc != null
+            && DateTime.TryParse(config.ExpiryUtc, null,
+                System.Globalization.DateTimeStyles.RoundtripKind, out var e)
+            ? e : null;
+
         LevelSwitch.MinimumLevel = config.Enabled
             ? ParseLevel(config.Level)
             : LogEventLevel.Fatal;
@@ -144,7 +177,8 @@ public static class GoLogger
 
     private sealed class LogConfig
     {
-        [JsonPropertyName("enabled")] public bool   Enabled { get; set; } = false;
-        [JsonPropertyName("level")]   public string Level   { get; set; } = "Debug";
+        [JsonPropertyName("enabled")]   public bool    Enabled   { get; set; } = false;
+        [JsonPropertyName("level")]     public string  Level     { get; set; } = "Debug";
+        [JsonPropertyName("expiryUtc")] public string? ExpiryUtc { get; set; } = null;
     }
 }
