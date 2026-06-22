@@ -155,7 +155,9 @@ namespace GoPos.TopupExtention.POS.TSL
                 {
                     Log.Debug("GetUsersPhoneNumber API: Port is Closed.");
                     Log.Debug("GetUsersPhoneNumber API: Opening Port...");
+                    //Console.WriteLine("opening port");
                     OpenPort();
+                    //Console.WriteLine("Ran OpenPort()");
                 }
 
                 Log.Debug("GetUsersPhoneNumber API: Port is Opened.");
@@ -335,10 +337,15 @@ namespace GoPos.TopupExtention.POS.TSL
         public static int? PinPadTimeOut
         {
             get { return _pinPadTimeOut; }
+            set { _pinPadTimeOut = value; }
         }
 
         #endregion
    
+        internal static void SetPinPadTimeout(int timeout)
+        {
+            PinPadTimeOut = timeout;
+        }
         
         internal static void OpenPort()
         {

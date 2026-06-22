@@ -160,23 +160,33 @@ namespace GoPos.TopupExtention
                 .ConfigureServices((context, services) =>
                 {
                     services.AddSingleton<MainWindow>();
-                    services.AddSingleton<SerialDevice>(sp =>
-                    {
-                        var pinPadManager = TopupAddon.POS.TSL.PinPad.GetInstance();
-                        if (pinPadManager.SerialDevice == null)
-                        {
-                            throw new DeviceNotFoundException("No compatible PIN pad was found.");
-                        }
-                        return pinPadManager.SerialDevice;
-                    });
-
+                    
                     // Shared SQLite config store — same DB that GoPos.Settings writes to
                     services.AddSingleton<IConfigRepository>(sp =>
                     {
                         var dbFactory = new DbConnectionFactory(AppStorage.Instance.DbPath);
                         return new ConfigRepository(dbFactory);
                     });
+                    
+                    services.AddSingleton<SerialDevice>(sp =>
+                    {
+                        var sc = new StoreConfig();
+                        sc.LoadSettings();
+                        var timeoutSec = sc.PinPadTimeOut >= 10 ? sc.PinPadTimeOut : 120;
 
+                        var pinPadManager = TopupAddon.POS.TSL.PinPad.GetInstance();
+
+                        if (pinPadManager.SerialDevice == null)
+                        {
+                            throw new DeviceNotFoundException("No compatible PIN pad was found.");
+                        }
+
+                        GoPos.TopupExtention.POS.TSL.AppRoutines.SetPinPadTimeout(timeoutSec);
+                        Log.Debug("PIN pad timeout set to {TimeoutSec}s from StoreConfig", timeoutSec);
+
+                        return pinPadManager.SerialDevice;
+                    });
+                    
                     services.AddSingleton<GoNetworkingOptions>(sp =>
                     {
                         var configRepo = sp.GetRequiredService<IConfigRepository>();
