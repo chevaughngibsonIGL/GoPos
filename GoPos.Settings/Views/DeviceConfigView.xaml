@@ -180,6 +180,8 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="12"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <StackPanel Grid.Row="0" Grid.Column="0">
@@ -218,6 +220,16 @@
                                           BorderThickness="1"
                                           VerticalContentAlignment="Center"
                                           ToolTip="Force the PIN pad to use a specific COM port. Select Auto to let the app detect it automatically."/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="4" Grid.Column="0">
+                                <TextBlock Text="Active COM Port" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ActiveComPortText"
+                                         Style="{StaticResource FieldInput}"
+                                         FontFamily="Consolas" FontSize="13"
+                                         IsReadOnly="True" Background="#F1F5F9"
+                                         Foreground="{StaticResource TextMuted}"
+                                         ToolTip="The COM port the GoTopup Extension is currently bound to. Updated each time the extension connects."/>
                             </StackPanel>
                         </Grid>
 

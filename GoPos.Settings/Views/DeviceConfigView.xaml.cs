@@ -36,9 +36,10 @@ public partial class DeviceConfigView : UserControl
 
     private async Task LoadPinPadAsync()
     {
-        var (devices, selected, savedPort) = await Task.Run(() =>
+        var (devices, selected, savedPort, activePort) = await Task.Run(() =>
             (PinPadStore.GetDevices(), PinPadStore.GetSelected(),
-             App.Config.GetValue("PinPadComPort") ?? "Auto"));
+             App.Config.GetValue("PinPadComPort") ?? "Auto",
+             App.Config.GetValue("ActiveComPort") ?? "Not connected"));
 
         _pinPadDevices = devices;
         PinPadSelector.ItemsSource  = devices.Select(d => d.Name).ToList();
@@ -53,6 +54,8 @@ public partial class DeviceConfigView : UserControl
         foreach (var port in ports)
             PinPadComPortSelector.Items.Add(port);
         PinPadComPortSelector.SelectedItem = ports.Contains(savedPort) ? savedPort : "Auto";
+
+        ActiveComPortText.Text = activePort;
     }
 
     private void PinPadSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)

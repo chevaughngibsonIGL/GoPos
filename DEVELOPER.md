@@ -398,3 +398,58 @@ Key security rules:
 2. Implement in `GoPos.Networking.GoApi.GoApiService` using the existing `_http.PostAsync<T>` pattern with the standard header dictionary.
 3. Return `ApiResult<T>`; call sites in both `GoPos.Settings` and `GoPos.TopupExtention` unwrap `.Success` and `.Data` before use.
 4. No changes needed in `ConnectedService` — it is not used.
+
+---
+
+## Building a distributable package
+
+Two files at the solution root handle build and installation:
+
+| File | Purpose |
+|---|---|
+| `Build-Package.ps1` | Publishes both apps and assembles the `dist/package/` folder |
+| `GoPos-Install.bat` | Combined installer — run as Administrator on the target machine |
+
+### Running the build
+
+```powershell
+# From the solution root (default: Release config, dist\ output)
+.\Build-Package.ps1
+
+# Custom config or output directory
+.\Build-Package.ps1 -Configuration Debug -OutputDir my-dist
+```
+
+**Requirements:** .NET 8 SDK must be installed on the build machine.
+
+### Package structure produced
+
+```
+dist\package\
+  GoPos.TopupExtention\    ← single-file exe + config.json + assets\
+  GoPos.Settings\          ← single-file exe
+  storeman\                ← SQL files + GoPosAddon-Desktop.bat
+  GoPos-Install.bat        ← combined installer
+```
+
+Both apps are published as **framework-dependent single-file** (`win-x64`). The target machine must have the **.NET 8 Desktop Runtime** installed; the apps will not run without it.
+
+### Installation on a target machine
+
+1. Copy the entire `dist\package\` folder to the target machine.
+2. Right-click `GoPos-Install.bat` → **Run as administrator**.
+3. Follow the prompts. Installed locations:
+   - `GoPos.TopupExtention` → `C:\Interlinc\GoPos.Topup\`
+   - `GoPos.Settings`       → `C:\Interlinc\GoPos.Settings\`
+   - SQL files + launcher   → `C:\storeman\Office\`
+4. After installation, run `GoPos.Settings.exe` as Administrator to configure the device before first use.
+
+### Publish flags
+
+Both projects are published with these flags (passed on the `dotnet publish` command line, not embedded in the csproj):
+
+```
+-r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false
+```
+
+`GoPos.TopupExtention.csproj` also declares `<RuntimeIdentifier>win-x64</RuntimeIdentifier>` and `<PublishSingleFile>true</PublishSingleFile>` at the project level; the script flags are redundant for that project but harmless.

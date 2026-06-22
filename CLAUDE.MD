@@ -8,3 +8,4 @@
 - testing requirements
 - Never update the Files is the POS directory 
 - Ensure that the application remains functional and stable after each change, and that all existing tests continue to pass without modification. If new tests are necessary to cover the changes made
+- Ensure the you update the developer.MD file with any relevant information about the changes made, this isnt a change log 

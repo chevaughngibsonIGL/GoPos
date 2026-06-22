@@ -227,6 +227,16 @@ namespace GoPos.TopupAddon
             Log.Debug("PIN pad worker started");
             try
             {
+                var savedPort  = _config.GetValue("PinPadComPort");
+                var activePort = !string.IsNullOrEmpty(savedPort) && savedPort != "Auto"
+                                 ? savedPort
+                                 : _pinPad.ComPort;
+                if (!string.IsNullOrEmpty(activePort))
+                {
+                    AppRoutines.SyncComPort(activePort);
+                    _config.SetValue("ActiveComPort", activePort);
+                }
+
                 string phoneNumber = AppRoutines.GetUsersPhoneNumber();
                 Log.Debug("Phone number received from PIN pad — length: {Length}", phoneNumber?.Length ?? 0);
 
@@ -420,6 +430,7 @@ namespace GoPos.TopupAddon
             Log.Information("PIN pad connected — COM port: {ComPort} (override: {Override})",
                 detectedPort, overridePort ?? "none");
             AppRoutines.SyncComPort(activePort);
+            _config.SetValue("ActiveComPort", activePort);
         }
 
         private void USBPort_USBDeviceAttached(object sender, USBClass.USBDeviceEventArgs e)
@@ -440,6 +451,7 @@ namespace GoPos.TopupAddon
                         Log.Information("PIN pad reconnected — COM port: {ComPort} (override: {Override})",
                             detectedPortR, overridePortR ?? "none");
                         AppRoutines.SyncComPort(activePortR);
+                        _config.SetValue("ActiveComPort", activePortR);
                         MessageBox.Show("PinPad Connected.", "PinPad Status",
                             MessageBoxButton.OK, MessageBoxImage.Information);
                     }
