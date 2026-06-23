@@ -11,6 +11,7 @@ using GoPos.Networking.Http;
 using GoPos.TopupAddon;
 using GoPos.TopupAddon.Exception;
 using GoPos.TopupAddon.POS;
+using GoPos.TopupExtention.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Newtonsoft.Json.Linq;
@@ -93,6 +94,10 @@ namespace GoPos.TopupExtention
                     ShutdownApplication();
                     return;
                 }
+
+                // Fire-and-forget: check for a newer release while the user does the transaction.
+                var updateService = Host.Services.GetRequiredService<UpdateService>();
+                _ = Task.Run(() => updateService.CheckAndDownloadAsync());
 
                 Log.Information("Startup complete — showing main window");
                 var mainWindow = Host.Services.GetRequiredService<MainWindow>();
@@ -210,6 +215,7 @@ namespace GoPos.TopupExtention
                     services.AddSingleton<IGoHttpClient, GoHttpClient>();
                     services.AddSingleton<IGoApiService, GoPos.Networking.GoApi.GoApiService>();
                     services.AddSingleton<TopUpArgs>();
+                    services.AddSingleton<UpdateService>();
                 })
                 .Build();
 

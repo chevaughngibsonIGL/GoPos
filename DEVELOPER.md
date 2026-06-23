@@ -453,3 +453,124 @@ Both projects are published with these flags (passed on the `dotnet publish` com
 ```
 
 `GoPos.TopupExtention.csproj` also declares `<RuntimeIdentifier>win-x64</RuntimeIdentifier>` and `<PublishSingleFile>true</PublishSingleFile>` at the project level; the script flags are redundant for that project but harmless.
+
+---
+
+## CI/CD pipeline (`azure-pipelines.yml`)
+
+The pipeline file lives at the solution root. It produces GitHub Releases and notifies the GoAPI's `PublishUpdate` endpoint so connected clients detect the new version.
+
+### Triggers and stages
+
+| Event | Stage | What it does |
+|---|---|---|
+| Push to `Development` branch | `BuildDev` | Builds both apps, creates a GitHub **pre-release**, calls dev `PublishUpdate` |
+| Push tag `topup/v*` | `ReleaseTopup` | Builds TopupExtention only, creates a GitHub **release**, calls prod `PublishUpdate` |
+| Push tag `settings/v*` | `ReleaseSettings` | Builds GoPos.Settings only, creates a GitHub **release**, calls prod `PublishUpdate` |
+
+### Creating a release
+
+**GoPos.TopupExtention**
+```powershell
+# Optionally bump <Version> in GoPos.TopupExtention\GoPos.TopupExtention.csproj first
+git tag topup/v1.2.3
+git push origin topup/v1.2.3
+```
+
+**GoPos.Settings**
+```powershell
+# Optionally bump <Version> in GoPos.Settings\GoPos.Settings.csproj first
+git tag settings/v1.0.5
+git push origin settings/v1.0.5
+```
+
+The tag name becomes the release version. The pipeline strips the prefix (`topup/v` or `settings/v`) and passes the number to both the GitHub Release title and the `PublishUpdate` API call.
+
+### Azure DevOps prerequisites (one-time)
+
+| Item | Name |
+|---|---|
+| Service connection | `GitHub-Connection` (GitHub OAuth/PAT with repo + release write) |
+| Variable group | `GoPos-Dev` |
+| Variable group | `GoPos-Prod` |
+| Environment | `GoPos-Development` (no approval) |
+| Environment | `GoPos-Production` (add Approvals check with required reviewers) |
+
+Both variable groups use the same keys:
+
+| Key | Secret? | Description |
+|---|---|---|
+| `API_BASE_URL` | No | e.g. `https://api-dev.example.com` |
+| `OAUTH_TOKEN_URL` | No | OAuth token endpoint |
+| `OAUTH_CLIENT_ID` | No | Client ID of the CI/CD app registration |
+| `OAUTH_CLIENT_SECRET` | **Yes** | Client secret |
+| `OAUTH_SCOPE` | No | e.g. `api://<api-app-id>/.default` |
+
+### What the pipeline sends to `PublishUpdate`
+
+```
+POST {API_BASE_URL}/api/updates/PublishUpdate
+Authorization: Bearer <oauth token>
+Content-Type: application/json
+
+{ "version": "1.2.3", "downloadUrl": "https://github.com/.../GoPos.TopupExtention-1.2.3.zip" }
+```
+
+> **Dependency:** `PublishUpdate` currently has a TODO to persist the version record. Until the server-side implementation is complete, `CheckForUpdate` always returns no update and the auto-update flow is silently skipped.
+
+---
+
+## Auto-update system
+
+### Files involved
+
+| File | Status | Role |
+|---|---|---|
+| `GoPos.TopupExtention/Services/UpdateService.cs` | **New** | Orchestrates check, download, and apply |
+| `GoPos.TopupExtention/App.xaml.cs` | Modified | Registers `UpdateService` in DI; fires background check after auth |
+| `GoPos.TopupExtention/MainWindow.xaml.cs` | Modified | Prompts user to apply update after a successful transaction |
+| `GoPos.Settings/GoPos.Settings.csproj` | Modified | Added `<Version>1.0.0</Version>` (was missing) |
+
+### End-to-end flow
+
+```
+App startup
+  └─ AuthenticateDevice() succeeds
+      └─ Task.Run(UpdateService.CheckAndDownloadAsync)    ← background, never blocks startup
+          ├─ GET /api/v2/DesktopTerminal/CheckForUpdate?application=TopupExtention
+          ├─ Compare server version with Assembly.GetName().Version (set by <Version> in csproj)
+          ├─ If server is newer:
+          │   ├─ Download ZIP to %TEMP%\GoPos.TopupExtention-update.zip
+          │   ├─ Extract to %TEMP%\GoPos.TopupExtention-update\
+          │   └─ Set IsUpdateReady = true, PendingVersion = "x.y.z"
+          └─ If already current or error: log and return silently
+
+User completes transaction → clicks Close (success result)
+  └─ MainWindow.CloseResultModal_Click
+      ├─ IsUpdateReady == false  →  Application.Shutdown()
+      └─ IsUpdateReady == true
+          ├─ MessageBox: "GoPos vX.Y.Z is ready to install. Apply update and close?"
+          ├─ Yes → UpdateService.ApplyAndExit()
+          │         ├─ Write %TEMP%\gopos-apply-update.ps1:
+          │         │     Start-Sleep 2
+          │         │     Copy-Item staging\* → install dir (overwrites exe)
+          │         │     Remove-Item staging
+          │         ├─ Start powershell.exe -Verb runas  (one UAC prompt)
+          │         └─ Application.Shutdown()
+          └─ No  →  Application.Shutdown()   (update retried on next launch)
+```
+
+### Version comparison
+
+`UpdateService` normalises both the installed version and the server version to three parts (`Major.Minor.Patch`) using `System.Version` before comparing. A server version `"1.2.3"` is considered newer than an installed `"1.2.3.0"` only if the numeric value is strictly greater.
+
+The installed version is read from `Assembly.GetExecutingAssembly().GetName().Version`, which is populated from `<AssemblyVersion>` in the csproj. The pipeline patches this field from the git tag (e.g. `topup/v1.2.3` → `<Version>1.2.3</Version>`) before publishing, so the binary always reports the correct release number.
+
+### Key temp paths
+
+| Path | Purpose |
+|---|---|
+| `%TEMP%\GoPos.TopupExtention-update.zip` | Downloaded archive (deleted after extraction) |
+| `%TEMP%\GoPos.TopupExtention-update\` | Staged (extracted) release files |
+| `%TEMP%\gopos-apply-update.ps1` | Generated copy script — runs elevated |
+| `<directory of running exe>` | Destination overwritten by the script |

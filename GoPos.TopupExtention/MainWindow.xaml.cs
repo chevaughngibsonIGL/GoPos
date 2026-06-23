@@ -14,6 +14,7 @@ using GoPos.Data.Services;
 using GoPos.Networking.Dto;
 using GoPos.Networking.GoApi;
 using GoPos.TopupExtention;
+using GoPos.TopupExtention.Services;
 using GoPos.TopupExtention.POS.TSL;
 using Serilog;
 using USBClassLibrary;
@@ -32,21 +33,23 @@ namespace GoPos.TopupAddon
         private readonly IConfigRepository _config;
         private readonly POS.TSL.PinPad _pinPad;
 
-        private readonly BackgroundWorker _pinPadWorker;
-        private readonly BackgroundWorker _topUpWorker;
+        private readonly UpdateService     _updateService;
+        private readonly BackgroundWorker  _pinPadWorker;
+        private readonly BackgroundWorker  _topUpWorker;
 
         private USBClass USBPort;
         private USBClass.DeviceProperties USBDeviceProperties;
         private volatile bool USBPinpadConnected = false;
 
-        public MainWindow(App.TopUpArgs topUpArgs, IGoApiService goApiService, IConfigRepository config)
+        public MainWindow(App.TopUpArgs topUpArgs, IGoApiService goApiService, IConfigRepository config, UpdateService updateService)
         {
             Log.Debug("MainWindow initializing — UID: {Uid}, Amount: {Amount}, SKU: {Sku}",
                 topUpArgs.uid, topUpArgs.amt, topUpArgs.sku);
 
-            _topUpArgs    = topUpArgs;
-            _goApiService = goApiService;
-            _config       = config;
+            _topUpArgs     = topUpArgs;
+            _goApiService  = goApiService;
+            _config        = config;
+            _updateService = updateService;
 
             InitializeComponent();
             PopulateFieldsFromCliInput();
@@ -355,11 +358,30 @@ namespace GoPos.TopupAddon
         private void CloseResultModal_Click(object sender, RoutedEventArgs e)
         {
             ResultModalOverlay.Visibility = Visibility.Collapsed;
-            if (ResultTitleTb.Text.Contains("Successful"))
+            if (!ResultTitleTb.Text.Contains("Successful"))
+                return;
+
+            Log.Information("Transaction acknowledged — checking for pending update");
+
+            if (_updateService.IsUpdateReady)
             {
-                Log.Information("Transaction acknowledged — shutting down");
-                Application.Current.Shutdown();
+                var answer = MessageBox.Show(
+                    $"GoPos v{_updateService.PendingVersion} is ready to install.\n\nApply update and close?",
+                    "Update Available",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+
+                if (answer == MessageBoxResult.Yes)
+                {
+                    Log.Information("User approved update to v{Version}", _updateService.PendingVersion);
+                    _updateService.ApplyAndExit();
+                    return;
+                }
+
+                Log.Information("User deferred update — closing normally");
             }
+
+            Application.Current.Shutdown();
         }
 
         private void PhoneTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
