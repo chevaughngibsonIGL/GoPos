@@ -1,0 +1,387 @@
+# ============================================================
+# GoPos Desktop – Azure DevOps CI/CD Pipeline
+#
+# TRIGGERS & VERSION TAGS
+# ──────────────────────────────────────────────────────────
+#   Development branch push  → dev combined build (both apps, pre-release)
+#   topup/v1.2.3             → production release of GoPos.TopupExtention v1.2.3
+#   settings/v1.0.5          → production release of GoPos.Settings v1.0.5
+#
+# PRE-REQUISITES (configure once in Azure DevOps)
+# ──────────────────────────────────────────────────────────
+# 1. Service connection
+#      Name : GitHub-Connection
+#      Type : GitHub  (needs repo + write:packages scopes)
+#
+# 2. Variable group – GoPos-Dev   (Pipelines → Library)
+#      API_BASE_URL          https://api-dev.example.com
+#      OAUTH_TOKEN_URL       https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token
+#      OAUTH_CLIENT_ID       <dev app registration client id>
+#      OAUTH_CLIENT_SECRET   <dev app registration client secret>  ← mark as secret
+#      OAUTH_SCOPE           api://<dev-api-app-id>/.default
+#
+# 3. Variable group – GoPos-Prod  (same keys, production values)
+#
+# 4. Environments  (Pipelines → Environments)
+#      GoPos-Development  – no approval required
+#      GoPos-Production   – add an Approvals check with required reviewers
+# ============================================================
+
+trigger:
+  branches:
+    include:
+      - Development
+  tags:
+    include:
+      - 'topup/v*'
+      - 'settings/v*'
+
+pr: none
+
+# ─── helpers shared across stages ────────────────────────────────────────────
+# Reads a <Version> element from a .csproj and returns it.
+# Usage: Get-CsprojVersion 'path\to\project.csproj'
+# ─────────────────────────────────────────────────────────────────────────────
+
+stages:
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # STAGE 1 – Dev build  (both apps, triggered by Development branch push)
+  # ══════════════════════════════════════════════════════════════════════════
+  - stage: BuildDev
+    displayName: 'Dev Build (both apps)'
+    condition: startsWith(variables['Build.SourceBranch'], 'refs/heads/Development')
+    jobs:
+      - job: BuildDevJob
+        displayName: 'Build, zip & pre-release'
+        pool:
+          vmImage: 'windows-latest'
+        variables:
+          - group: GoPos-Dev
+
+        steps:
+          - checkout: self
+            fetchDepth: 0
+
+          # Version = topup csproj base + build ID  (e.g. 1.0.1.117)
+          - powershell: |
+              $xml   = [xml](Get-Content 'GoPos.TopupExtention\GoPos.TopupExtention.csproj')
+              $base  = ($xml.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+              if (-not $base) { $base = '1.0.0' }
+              $version = "$base.$(Build.BuildId)"
+              Write-Host "Dev version: $version"
+              Write-Host "##vso[task.setvariable variable=devVersion]$version"
+            displayName: 'Resolve dev version'
+
+          - powershell: |
+              .\Build-Package.ps1 -Configuration Release -OutputDir dist
+            displayName: 'Build-Package.ps1'
+
+          - task: ArchiveFiles@2
+            displayName: 'Zip combined package'
+            inputs:
+              rootFolderOrFile: 'dist/package'
+              includeRootFolder: false
+              archiveType: 'zip'
+              archiveFile: '$(Build.ArtifactStagingDirectory)/GoPos-dev-$(devVersion).zip'
+
+          - task: GitHubRelease@1
+            displayName: 'Create / update GitHub pre-release'
+            inputs:
+              gitHubConnection: 'GitHub-Connection'
+              repositoryName: '$(Build.Repository.Name)'
+              action: 'create'
+              tagSource: 'userSpecifiedTag'
+              tag: 'dev-v$(devVersion)'
+              title: 'GoPos $(devVersion) [Dev]'
+              releaseNotesSource: 'inline'
+              releaseNotes: |
+                Automated dev build – both apps.
+                Branch : $(Build.SourceBranchName)
+                Build  : $(Build.BuildId)
+              isPreRelease: true
+              isDraft: false
+              assets: '$(Build.ArtifactStagingDirectory)/GoPos-dev-$(devVersion).zip'
+              addChangeLog: true
+
+          - powershell: |
+              $params = @{
+                  grant_type    = 'client_credentials'
+                  client_id     = '$(OAUTH_CLIENT_ID)'
+                  client_secret = '$(OAUTH_CLIENT_SECRET)'
+                  scope         = '$(OAUTH_SCOPE)'
+              }
+              $resp = Invoke-RestMethod -Method Post -Uri '$(OAUTH_TOKEN_URL)' -Body $params
+              Write-Host "##vso[task.setvariable variable=BEARER_TOKEN;isSecret=true]$($resp.access_token)"
+            displayName: 'Obtain OAuth bearer token'
+
+          - powershell: |
+              $repo        = '$(Build.Repository.Name)'
+              $version     = '$(devVersion)'
+              $zipName     = "GoPos-dev-$version.zip"
+              $downloadUrl = "https://github.com/$repo/releases/download/dev-v$version/$zipName"
+
+              $body    = @{ version = $version; downloadUrl = $downloadUrl } | ConvertTo-Json
+              $headers = @{ Authorization = "Bearer $(BEARER_TOKEN)"; 'Content-Type' = 'application/json' }
+
+              Write-Host "Notifying dev API  version=$version"
+              Invoke-RestMethod -Method Post -Uri "$(API_BASE_URL)/api/updates/PublishUpdate" -Headers $headers -Body $body
+            displayName: 'Notify API – PublishUpdate (dev)'
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # STAGE 2 – GoPos.TopupExtention production release  (tag: topup/v*)
+  # ══════════════════════════════════════════════════════════════════════════
+  - stage: ReleaseTopup
+    displayName: 'Release → GoPos.TopupExtention'
+    condition: startsWith(variables['Build.SourceBranch'], 'refs/tags/topup/v')
+    jobs:
+      - deployment: ReleaseTopupJob
+        displayName: 'Build, release & notify prod API'
+        environment: 'GoPos-Production'     # ← configure approval here
+        pool:
+          vmImage: 'windows-latest'
+        variables:
+          - group: GoPos-Prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  fetchDepth: 0
+
+                # Strip 'refs/tags/topup/v' → e.g. 1.2.3
+                - powershell: |
+                    $version = "$(Build.SourceBranch)" -replace '^refs/tags/topup/v', ''
+                    Write-Host "Topup version: $version"
+                    Write-Host "##vso[task.setvariable variable=appVersion]$version"
+                  displayName: 'Resolve version from tag'
+
+                - powershell: |
+                    $csproj = 'GoPos.TopupExtention\GoPos.TopupExtention.csproj'
+                    (Get-Content $csproj) -replace '<Version>.+?</Version>', '<Version>$(appVersion)</Version>' `
+                        | Set-Content $csproj
+                    Write-Host "Patched csproj version to $(appVersion)"
+                  displayName: 'Patch csproj version'
+
+                - powershell: |
+                    dotnet publish GoPos.TopupExtention\GoPos.TopupExtention.csproj `
+                        -c Release -r win-x64 --self-contained false `
+                        -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false `
+                        -o dist\topup --nologo
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+                  displayName: 'Publish GoPos.TopupExtention'
+
+                # ── Code signing ──────────────────────────────────────────────
+                # Option A: Azure Trusted Signing (recommended)
+                #   Requires the 'TrustedSigning' extension installed in your Azure DevOps org.
+                #   Extension: https://marketplace.visualstudio.com/items?itemName=ms.trusted-signing
+                - task: TrustedSigning@0
+                  displayName: 'Sign GoPos.TopupExtention.exe (Azure Trusted Signing)'
+                  inputs:
+                    Endpoint: '$(SIGNING_ENDPOINT)'
+                    TrustedSigningAccountName: '$(SIGNING_ACCOUNT)'
+                    CertificateProfileName: '$(SIGNING_CERT_PROFILE)'
+                    FilesFolder: 'dist\topup'
+                    FilesFolderFilter: '*.exe'
+                    FileDigest: 'SHA256'
+                    TimestampRfc3161: 'http://timestamp.acs.microsoft.com'
+                    TimestampDigest: 'SHA256'
+
+                # Option B: PFX stored as a Secure File in Azure DevOps Library
+                #   Uncomment this block and remove Option A if using a commercial certificate.
+                #
+                # - task: DownloadSecureFile@1
+                #   name: signingCert
+                #   inputs:
+                #     secureFile: 'GoPos-CodeSign.pfx'
+                #
+                # - powershell: |
+                #     $signtool = (Resolve-Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+                #                  Sort-Object -Descending | Select-Object -First 1).Path
+                #     & $signtool sign `
+                #         /fd SHA256 `
+                #         /p12 "$(signingCert.secureFilePath)" `
+                #         /p "$(PFX_PASSWORD)" `
+                #         /tr http://timestamp.digicert.com `
+                #         /td SHA256 `
+                #         /v "dist\topup\GoPos.TopupExtention.exe"
+                #     if ($LASTEXITCODE -ne 0) { exit 1 }
+                #   displayName: 'Sign GoPos.TopupExtention.exe (PFX)'
+                # ─────────────────────────────────────────────────────────────
+
+                # Copy assets folder alongside the exe
+                - powershell: |
+                    $src = 'GoPos.TopupExtention\assets'
+                    $dst = 'dist\topup\assets'
+                    if (Test-Path $src) { Copy-Item $src $dst -Recurse -Force }
+                  displayName: 'Copy assets'
+
+                - task: ArchiveFiles@2
+                  displayName: 'Zip TopupExtention'
+                  inputs:
+                    rootFolderOrFile: 'dist/topup'
+                    includeRootFolder: false
+                    archiveType: 'zip'
+                    archiveFile: '$(Build.ArtifactStagingDirectory)/GoPos.TopupExtention-$(appVersion).zip'
+
+                - task: GitHubRelease@1
+                  displayName: 'Create GitHub release'
+                  inputs:
+                    gitHubConnection: 'GitHub-Connection'
+                    repositoryName: '$(Build.Repository.Name)'
+                    action: 'create'
+                    tagSource: 'gitTag'
+                    title: 'GoPos.TopupExtention $(appVersion)'
+                    releaseNotesSource: 'inline'
+                    releaseNotes: 'Production release of GoPos.TopupExtention $(appVersion).'
+                    isPreRelease: false
+                    isDraft: false
+                    assets: '$(Build.ArtifactStagingDirectory)/GoPos.TopupExtention-$(appVersion).zip'
+                    addChangeLog: true
+
+                - powershell: |
+                    $params = @{
+                        grant_type    = 'client_credentials'
+                        client_id     = '$(OAUTH_CLIENT_ID)'
+                        client_secret = '$(OAUTH_CLIENT_SECRET)'
+                        scope         = '$(OAUTH_SCOPE)'
+                    }
+                    $resp = Invoke-RestMethod -Method Post -Uri '$(OAUTH_TOKEN_URL)' -Body $params
+                    Write-Host "##vso[task.setvariable variable=BEARER_TOKEN;isSecret=true]$($resp.access_token)"
+                  displayName: 'Obtain OAuth bearer token'
+
+                - powershell: |
+                    $repo        = '$(Build.Repository.Name)'
+                    $version     = '$(appVersion)'
+                    $zipName     = "GoPos.TopupExtention-$version.zip"
+                    $downloadUrl = "https://github.com/$repo/releases/download/topup/v$version/$zipName"
+
+                    $body    = @{ version = $version; downloadUrl = $downloadUrl } | ConvertTo-Json
+                    $headers = @{ Authorization = "Bearer $(BEARER_TOKEN)"; 'Content-Type' = 'application/json' }
+
+                    Write-Host "Notifying prod API  app=TopupExtention  version=$version"
+                    Invoke-RestMethod -Method Post -Uri "$(API_BASE_URL)/api/updates/PublishUpdate" -Headers $headers -Body $body
+                  displayName: 'Notify API – PublishUpdate (topup prod)'
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # STAGE 3 – GoPos.Settings production release  (tag: settings/v*)
+  # ══════════════════════════════════════════════════════════════════════════
+  - stage: ReleaseSettings
+    displayName: 'Release → GoPos.Settings'
+    condition: startsWith(variables['Build.SourceBranch'], 'refs/tags/settings/v')
+    jobs:
+      - deployment: ReleaseSettingsJob
+        displayName: 'Build, release & notify prod API'
+        environment: 'GoPos-Production'     # ← configure approval here
+        pool:
+          vmImage: 'windows-latest'
+        variables:
+          - group: GoPos-Prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  fetchDepth: 0
+
+                # Strip 'refs/tags/settings/v' → e.g. 1.0.5
+                - powershell: |
+                    $version = "$(Build.SourceBranch)" -replace '^refs/tags/settings/v', ''
+                    Write-Host "Settings version: $version"
+                    Write-Host "##vso[task.setvariable variable=appVersion]$version"
+                  displayName: 'Resolve version from tag'
+
+                - powershell: |
+                    $csproj = 'GoPos.Settings\GoPos.Settings.csproj'
+                    (Get-Content $csproj) -replace '<Version>.+?</Version>', '<Version>$(appVersion)</Version>' `
+                        | Set-Content $csproj
+                    Write-Host "Patched csproj version to $(appVersion)"
+                  displayName: 'Patch csproj version'
+
+                - powershell: |
+                    dotnet publish GoPos.Settings\GoPos.Settings.csproj `
+                        -c Release -r win-x64 --self-contained false `
+                        -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false `
+                        -o dist\settings --nologo
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+                  displayName: 'Publish GoPos.Settings'
+
+                # ── Code signing ──────────────────────────────────────────────
+                - task: TrustedSigning@0
+                  displayName: 'Sign GoPos.Settings.exe (Azure Trusted Signing)'
+                  inputs:
+                    Endpoint: '$(SIGNING_ENDPOINT)'
+                    TrustedSigningAccountName: '$(SIGNING_ACCOUNT)'
+                    CertificateProfileName: '$(SIGNING_CERT_PROFILE)'
+                    FilesFolder: 'dist\settings'
+                    FilesFolderFilter: '*.exe'
+                    FileDigest: 'SHA256'
+                    TimestampRfc3161: 'http://timestamp.acs.microsoft.com'
+                    TimestampDigest: 'SHA256'
+
+                # Option B (PFX): uncomment and remove Option A above if using a commercial cert.
+                #
+                # - task: DownloadSecureFile@1
+                #   name: signingCert
+                #   inputs:
+                #     secureFile: 'GoPos-CodeSign.pfx'
+                #
+                # - powershell: |
+                #     $signtool = (Resolve-Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+                #                  Sort-Object -Descending | Select-Object -First 1).Path
+                #     & $signtool sign `
+                #         /fd SHA256 `
+                #         /p12 "$(signingCert.secureFilePath)" `
+                #         /p "$(PFX_PASSWORD)" `
+                #         /tr http://timestamp.digicert.com `
+                #         /td SHA256 `
+                #         /v "dist\settings\GoPos.Settings.exe"
+                #     if ($LASTEXITCODE -ne 0) { exit 1 }
+                #   displayName: 'Sign GoPos.Settings.exe (PFX)'
+                # ─────────────────────────────────────────────────────────────
+
+                - task: ArchiveFiles@2
+                  displayName: 'Zip Settings'
+                  inputs:
+                    rootFolderOrFile: 'dist/settings'
+                    includeRootFolder: false
+                    archiveType: 'zip'
+                    archiveFile: '$(Build.ArtifactStagingDirectory)/GoPos.Settings-$(appVersion).zip'
+                - task: GitHubRelease@1
+                  displayName: 'Create GitHub release'
+                  inputs:
+                    gitHubConnection: 'GitHub-Connection'
+                    repositoryName: '$(Build.Repository.Name)'
+                    action: 'create'
+                    tagSource: 'gitTag'
+                    title: 'GoPos.Settings $(appVersion)'
+                    releaseNotesSource: 'inline'
+                    releaseNotes: 'Production release of GoPos.Settings $(appVersion).'
+                    isPreRelease: false
+                    isDraft: false
+                    assets: '$(Build.ArtifactStagingDirectory)/GoPos.Settings-$(appVersion).zip'
+                    addChangeLog: true
+
+                - powershell: |
+                    $params = @{
+                        grant_type    = 'client_credentials'
+                        client_id     = '$(OAUTH_CLIENT_ID)'
+                        client_secret = '$(OAUTH_CLIENT_SECRET)'
+                        scope         = '$(OAUTH_SCOPE)'
+                    }
+                    $resp = Invoke-RestMethod -Method Post -Uri '$(OAUTH_TOKEN_URL)' -Body $params
+                    Write-Host "##vso[task.setvariable variable=BEARER_TOKEN;isSecret=true]$($resp.access_token)"
+                  displayName: 'Obtain OAuth bearer token'
+
+                - powershell: |
+                    $repo        = '$(Build.Repository.Name)'
+                    $version     = '$(appVersion)'
+                    $zipName     = "GoPos.Settings-$version.zip"
+                    $downloadUrl = "https://github.com/$repo/releases/download/settings/v$version/$zipName"
+
+                    $body    = @{ version = $version; downloadUrl = $downloadUrl } | ConvertTo-Json
+                    $headers = @{ Authorization = "Bearer $(BEARER_TOKEN)"; 'Content-Type' = 'application/json' }
+
+                    Write-Host "Notifying prod API  app=Settings  version=$version"
+                    Invoke-RestMethod -Method Post -Uri "$(API_BASE_URL)/api/updates/PublishUpdate" -Headers $headers -Body $body
+                  displayName: 'Notify API – PublishUpdate (settings prod)'
